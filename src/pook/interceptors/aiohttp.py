@@ -1,3 +1,4 @@
+import asyncio
 import inspect
 from http.client import responses as http_reasons
 from typing import Callable, Optional, Union
@@ -38,6 +39,9 @@ class AIOHTTPInterceptor(BaseInterceptor):
         # be reached (an exception will be raised before).
         if not mock:
             return await handler(request)
+
+        if mock._delay:
+            await asyncio.sleep(mock._delay / 1000)
 
         # Shortcut to mock response
         res = mock._response
