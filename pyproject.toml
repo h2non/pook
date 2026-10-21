@@ -26,6 +26,7 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Topic :: Software Development",
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
@@ -72,7 +73,7 @@ dependencies = [
     "async-timeout~=4.0",
 
     # mocket relies on httptools which does not support PyPy
-    "mocket[pook]~=3.12.2; platform_python_implementation != 'PyPy'",
+    "mocket[pook]~=3.15.0; platform_python_implementation != 'PyPy'",
 ]
 
 [tool.hatch.envs.default.scripts]
@@ -100,7 +101,7 @@ build = "sphinx-build -b html docs docs/_build/html {args}"
 
 [tool.hatch.envs.test]
 [[tool.hatch.envs.test.matrix]]
-python = ["3.10", "3.11", "3.12", "3.13", "3.14", "pypy3.11"]
+python = ["3.10", "3.11", "3.12", "3.13", "3.14", "3.15", "pypy3.11"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
