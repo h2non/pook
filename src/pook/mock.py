@@ -385,6 +385,14 @@ class Mock:
         """
         Defines a set of URL query params to match.
 
+        List values match repeated parameters in the same order and number.
+        A scalar value must match every received value for that parameter.
+        Other query parameter names are ignored.
+
+        Empty values require the parameter to be present. For example,
+        ``params({"cursor": ""})`` matches ``?cursor`` or ``?cursor=``,
+        but does not match a request without ``cursor``.
+
         Arguments:
             params (dict): set of params to match.
 
