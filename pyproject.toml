@@ -69,7 +69,7 @@ dependencies = [
     "httpx~=0.26",
     "httpx2~=2.12",
 
-    "aiohttp~=3.10",
+    "aiohttp>=3.12.1",
     "async-timeout~=4.0",
 
     # mocket relies on httptools which does not support PyPy
