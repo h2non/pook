@@ -25,7 +25,7 @@ Features
 -  Map/filter mocks easily for generic or custom mock expectations.
 -  Custom user-defined mock matcher functions.
 -  Simulated raised error exceptions.
--  Network delay simulation (only available for ``aiohttp``).
+-  Network delay simulation (only available for ``aiohttp`` and the async ``httpx`` and ``httpx2`` clients).
 -  Pluggable and hackable API.
 -  Customizable HTTP traffic mock interceptor engine.
 -  Supports third-party mocking engines, such as `mocket`_.

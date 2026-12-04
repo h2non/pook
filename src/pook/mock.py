@@ -75,7 +75,7 @@ class Mock:
         persist (bool): Enable persistent mode. Mock won't be flushed even if
             it matched one or multiple times.
         delay (int): Optional network delay simulation (only applicable when
-            using ``aiohttp`` HTTP client).
+            using ``aiohttp`` or the async ``httpx`` and ``httpx2`` clients).
         callback (function): optional callback function called every time the
             mock is matched.
         reply (int): Mock response status. Defaults to ``200``.
@@ -595,7 +595,7 @@ class Mock:
     def delay(self, delay=1000):
         """
         Delay network response with certain milliseconds.
-        Only supported by asynchronous HTTP clients, such as ``aiohttp``.
+        Only supported by ``aiohttp`` and the async ``httpx`` and ``httpx2`` clients.
 
         Arguments:
             delay (int): milliseconds to delay response.
