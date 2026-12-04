@@ -1,6 +1,34 @@
 History
 =======
 
+v2.2.0 / 2026-12-04
+-------------------------
+
+What's Changed
+^^^^^^^^^^^^^^
+
+  * interceptors: add support for the ``httpx2`` client, by @jharibo in https://github.com/h2non/pook/pull/190
+  * interceptors/aiohttp: support aiohttp 3.14 (``stream_writer``), by @mcepl in https://github.com/h2non/pook/pull/183 (fixes #184)
+  * interceptors/aiohttp: fix ``response.text()`` when the reply has no charset, by @jharibo in https://github.com/h2non/pook/pull/190 (fixes #185)
+  * interceptors/urllib3: fix mocked chunked responses on urllib3 2.8 (``TypeError`` from ``FakeChunkedResponseBody.readline()``), by @jharibo in https://github.com/h2non/pook/pull/190
+  * matchers/query: match repeated query parameters such as ``?x=a&x=b`` against a list, in order, by @bensynapse in https://github.com/h2non/pook/pull/187
+  * matchers/query: match numeric values such as ``params({"n": 1})`` against ``?n=1``, by @SAY-5 in https://github.com/h2non/pook/pull/182 (fixes #109)
+  * matchers/query: match empty values such as ``params({"cursor": ""})`` against ``?cursor=``, by @xiehuanyi in https://github.com/h2non/pook/pull/188, suggested by @plaes (fixes #181)
+  * Support Python 3.15, by @jharibo in https://github.com/h2non/pook/pull/190
+
+Query matching is now stricter in two cases, so some tests that passed before may now fail: a list must match the exact number of values sent (``["a", "a"]`` no longer matches ``?x=a``), and an empty value requires the parameter to be present (a mock for ``?x=`` no longer matches a request without ``x``).
+
+New Contributors
+^^^^^^^^^^^^^^^^
+
+  * @mcepl made their first contribution in https://github.com/h2non/pook/pull/183
+  * @SAY-5 made their first contribution in https://github.com/h2non/pook/pull/182
+  * @bensynapse made their first contribution in https://github.com/h2non/pook/pull/187
+  * @xiehuanyi made their first contribution in https://github.com/h2non/pook/pull/188
+  * @jharibo made their first contribution in https://github.com/h2non/pook/pull/190
+
+**Full Changelog**: https://github.com/h2non/pook/compare/v2.1.6...v2.2.0
+
 v2.1.6 / 2026-03-07
 -------------------------
 
