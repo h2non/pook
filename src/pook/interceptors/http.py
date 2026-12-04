@@ -81,6 +81,12 @@ class HTTPClientInterceptor(BaseInterceptor):
         for hkey, hval in res._headers.itermerged():
             mockres.headers.add_header(hkey, hval)
 
+        if (
+            "Content-Length" not in mockres.headers
+            and "Transfer-Encoding" not in mockres.headers
+        ):
+            mockres.headers["Content-Length"] = str(mockres.length)
+
         def getresponse():
             return mockres
 

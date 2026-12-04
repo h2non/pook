@@ -37,8 +37,9 @@ def test_urllib_ssl():
     res = urlopen("https://example.com")
 
     assert res.read() == b"Hello from pook"
-    assert res.length == 15
     assert res.version == 11
+    assert res.length == 15
+    assert res.headers.get("Content-Length") == "15"
 
 
 @pytest.mark.pook
@@ -47,7 +48,9 @@ def test_urllib_clear():
     res = urlopen("http://example.com")
 
     assert res.read() == b"Hello from pook"
+    assert res.version == 11
     assert res.length == 15
+    assert res.headers.get("Content-Length") == "15"
 
 
 @pytest.mark.pook
@@ -56,5 +59,24 @@ def test_without_body_response_length_is_zero():
     res = urlopen("http://example.com")
 
     assert res.read() == b""
-    assert res.length == 0
     assert res.version == 11
+    assert res.length == 0
+    assert res.headers.get("Content-Length") == "0"
+
+
+@pytest.mark.pook
+def test_content_length_set_by_mock_is_kept():
+    # A HEAD reply announces the size of a body it does not send.
+    pook.head("http://example.com").reply(200).header("Content-Length", "100")
+    res = urlopen(Request("http://example.com", method="HEAD"))
+
+    assert res.headers.get_all("Content-Length") == ["100"]
+
+
+@pytest.mark.pook
+def test_chunked_response_has_no_content_length():
+    pook.get("http://example.com").reply(200).body("Hello from pook", chunked=True)
+    res = urlopen("http://example.com")
+
+    assert res.headers.get("Transfer-Encoding") == "chunked"
+    assert "Content-Length" not in res.headers
