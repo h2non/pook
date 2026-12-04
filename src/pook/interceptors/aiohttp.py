@@ -1,6 +1,6 @@
 import inspect
 from http.client import responses as http_reasons
-from typing import Callable, Optional
+from typing import Callable, Optional, Union
 from unittest import mock
 from urllib.parse import urlunparse
 
@@ -27,7 +27,7 @@ class AIOHTTPInterceptor(BaseInterceptor):
         req = Request(
             method=request.method,
             headers=request.headers.items(),
-            body=request.body,
+            body=await _read_body(request.body),
             url=str(request.url),
         )
 
@@ -105,6 +105,27 @@ class AIOHTTPInterceptor(BaseInterceptor):
         """
         for patch in self.patchers:
             patch.stop()
+
+
+async def _read_body(body: Union[aiohttp.payload.Payload, bytes]) -> Optional[bytes]:
+    """
+    Returns the request body as bytes for matching.
+
+    aiohttp wraps every request body in a ``Payload`` (or ``b""`` when there is
+    none), which never compares equal to the bytes or text a mock expects.
+    ``as_bytes()`` reads it without consuming it, so the body can still be sent
+    if no mock matches.
+    """
+    if isinstance(body, bytes):
+        return body
+    try:
+        return await body.as_bytes()
+    except (TypeError, ValueError):
+        # as_bytes() can still fail, e.g. on a custom Payload subclass whose
+        # inherited as_bytes() decodes binary data as UTF-8, or on a closed
+        # file. Reading is only for matching, so fail body matchers instead
+        # of breaking the request: mocks that ignore the body still match.
+        return None
 
 
 class SimpleContent(EmptyStreamReader):
