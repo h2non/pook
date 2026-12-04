@@ -45,7 +45,7 @@ the following HTTP clients:
 
 -  ✔  `urllib3`_ v1+
 -  ✔  `requests`_ v2+
--  ✔  `aiohttp`_ v3+
+-  ✔  `aiohttp`_ v3.12.1+
 -  ✔  `urllib`_ / `http.client`_
 -  ✔  `httpx`_ / `httpx2`_
 
