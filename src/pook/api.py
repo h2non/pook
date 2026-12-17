@@ -226,18 +226,19 @@ def use(network=False):
     _engine = Engine(network=network)
     _engine.activate()
 
-    # Yield engine to be used by the context manager
-    yield _engine
+    try:
+        # Yield engine to be used by the context manager
+        yield _engine
+    finally:
+        # Restore engine state
+        _engine.disable()
+        if network:
+            _engine.disable_network()
 
-    # Restore engine state
-    _engine.disable()
-    if network:
-        _engine.disable_network()
-
-    # Restore previous engine
-    _engine = __engine
-    if activated:
-        _engine.activate()
+        # Restore previous engine
+        _engine = __engine
+        if activated:
+            _engine.activate()
 
 
 @contextmanager
