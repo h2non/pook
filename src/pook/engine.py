@@ -302,7 +302,7 @@ class Engine:
         Returns:
             bool
         """
-        return len(self.unmatched()) > 0
+        return self.unmatched() > 0
 
     def pending(self):
         """

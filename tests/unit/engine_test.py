@@ -36,3 +36,9 @@ def test_engine_add_remove_interceptor(engine):
     assert len(engine.mock_engine.interceptors) == before + 1
     assert engine.remove_interceptor("Interceptor") is True
     assert len(engine.mock_engine.interceptors) == before
+
+
+def test_engine_isunmatched(engine):
+    assert engine.isunmatched() is False
+    engine.unmatched_reqs.append(object())
+    assert engine.isunmatched() is True
