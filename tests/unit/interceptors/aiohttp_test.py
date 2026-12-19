@@ -1,3 +1,6 @@
+import asyncio
+from unittest import mock
+
 import aiohttp
 import pytest
 
@@ -160,3 +163,22 @@ async def test_client_params_tuple_of_tuple(local_responder):
         assert res.status == 200
         assert res.url.query.get("key") == "value"
         assert res.url.query.getall("key") == ["value", "another-value"]
+
+
+@pytest.mark.asyncio
+async def test_delay(url_404):
+    pook.get(url_404).delay(300).reply(200)
+    with mock.patch("asyncio.sleep", new=mock.AsyncMock()) as sleep:
+        async with aiohttp.ClientSession() as session:
+            async with session.get(url_404) as res:
+                assert res.status == 200
+    sleep.assert_awaited_once_with(0.3)
+
+
+@pytest.mark.asyncio
+async def test_delay_trips_client_timeout(url_404):
+    pook.get(url_404).delay(500).reply(200)
+    timeout = aiohttp.ClientTimeout(total=0.05)
+    async with aiohttp.ClientSession(timeout=timeout) as session:
+        with pytest.raises(asyncio.TimeoutError):
+            await session.get(url_404)
