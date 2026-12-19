@@ -1,6 +1,30 @@
 History
 =======
 
+v2.2.1 / 2026-12-19
+-------------------------
+
+What's Changed
+^^^^^^^^^^^^^^
+
+  * interceptors/aiohttp: match request bodies of every type, not only JSON, by @jharibo in https://github.com/h2non/pook/pull/192, based on https://github.com/h2non/pook/pull/177 by @hovsater and https://github.com/h2non/pook/pull/179 by @ChaitanyaKhoje
+  * interceptors/aiohttp: restore ``delay`` support, by @hovsater in https://github.com/h2non/pook/pull/178
+  * interceptors/http: set ``Content-Length`` in mocked urllib and ``http.client`` responses, by @jharibo in https://github.com/h2non/pook/pull/193, based on https://github.com/h2non/pook/pull/180 by @xrmx
+  * api: restore the previous engine when a ``pook.use()`` block raises, by @rahul05ranjan in https://github.com/h2non/pook/pull/197 (fixes #194)
+  * engine: fix ``TypeError`` from ``add_interceptor()``, ``remove_interceptor()`` and ``flush_interceptors()``, by @rahul05ranjan in https://github.com/h2non/pook/pull/198 (fixes #195)
+  * engine: fix ``TypeError`` from ``pook.isunmatched()``, by @Rustam751 in https://github.com/h2non/pook/pull/199 (fixes #196)
+
+The aiohttp interceptor now requires aiohttp 3.12.1 or later. With older versions pook warns and does not intercept aiohttp, instead of failing on ``import pook``; aiohttp before 3.12 could not be mocked since v2.1.5 anyway.
+
+New Contributors
+^^^^^^^^^^^^^^^^
+
+  * @hovsater made their first contribution in https://github.com/h2non/pook/pull/178
+  * @rahul05ranjan made their first contribution in https://github.com/h2non/pook/pull/197
+  * @Rustam751 made their first contribution in https://github.com/h2non/pook/pull/199
+
+**Full Changelog**: https://github.com/h2non/pook/compare/v2.2.0...v2.2.1
+
 v2.2.0 / 2026-12-04
 -------------------------
 
