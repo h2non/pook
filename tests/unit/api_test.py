@@ -41,6 +41,16 @@ def test_use(engine):
     assert engine.active is False
 
 
+def test_use_restores_engine_on_exception(engine):
+    previous = api.engine()
+    with pytest.raises(RuntimeError):
+        with api.use() as temporary:
+            assert temporary.active is True
+            raise RuntimeError("boom")
+    assert api.engine() is previous
+    assert api.isactive() is False
+
+
 def test_mock_contructors(engine):
     assert engine.active is False
     assert engine.isdone() is True
