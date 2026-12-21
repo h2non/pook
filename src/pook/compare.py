@@ -58,4 +58,7 @@ def compare(expr, value, regex_expr=False):
         else:
             raise err
 
+    if negate:
+        raise AssertionError(f"{value!r} matches the negated expression {expr!r}")
+
     return True
