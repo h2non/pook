@@ -34,3 +34,12 @@ def test_requests_match_query_params():
     assert res.status_code == 200
     assert res.headers == {"Content-Type": "application/json"}
     assert res.json() == body
+
+
+def test_requests_match_json_subset():
+    url = "http://example.invalid/items"
+    pook.post(url).json({"id": 42}, subset=True).reply(201)
+
+    response = requests.post(url, json={"id": 42, "created_on": "today"})
+    assert response.status_code == 201
+    assert pook.isdone()

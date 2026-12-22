@@ -424,7 +424,7 @@ class Mock:
         self.add_matcher(matcher("BodyMatcher", body))
         return self
 
-    def json(self, json):
+    def json(self, json, *, subset=False):
         """
         Defines the JSON body to match.
 
@@ -434,12 +434,15 @@ class Mock:
 
         Arguments:
             json (str|dict|list|regex): body JSON to match.
+            subset (bool): allow extra fields in JSON objects, including nested
+                objects. Arrays and other values still match exactly. Defaults
+                to False.
 
         Returns:
             self: current Mock instance.
         """
         self._request.json = json
-        self.add_matcher(matcher("JSONMatcher", json))
+        self.add_matcher(matcher("JSONMatcher", json, subset=subset))
         return self
 
     def jsonschema(self, schema):
