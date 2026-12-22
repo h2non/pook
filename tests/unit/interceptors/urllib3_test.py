@@ -35,6 +35,17 @@ class TestStandardRequests(StandardTests):
         response = requests.request(method, url, data=content, headers=req_headers)
         return response.status_code, response.content, response.headers
 
+    @pytest.mark.pook
+    def test_multiple_set_cookie_response_headers(self, url_404):
+        """Every cookie is set. ``requests`` merges repeated headers in ``headers``."""
+        pook.get(url_404).reply(200).header(
+            "Set-Cookie", "a=1; Expires=Wed, 21 Oct 2099 07:28:00 GMT; Path=/"
+        ).header("set-cookie", "b=2; Path=/")
+
+        response = requests.get(url_404)
+
+        assert response.cookies.get_dict() == {"a": "1", "b": "2"}
+
 
 @pook.on
 def assert_chunked_response(url_404, input_data, expected):
