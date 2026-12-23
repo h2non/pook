@@ -78,7 +78,7 @@ class HTTPClientInterceptor(BaseInterceptor):
         mockres.headers = HTTPMessage()
         mockres.length = len(res._body or b"")
 
-        for hkey, hval in res._headers.itermerged():
+        for hkey, hval in res._headers.iterlines():
             mockres.headers.add_header(hkey, hval)
 
         if (

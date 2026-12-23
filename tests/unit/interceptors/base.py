@@ -235,6 +235,24 @@ class StandardTests:
         assert status == 200
         assert headers["x-hello"] == "from pook, another time"
 
+    @pytest.mark.pook
+    def test_multiple_set_cookie_response_headers(self, url_404):
+        """``Set-Cookie`` headers are not merged, because cookies can contain commas."""
+        cookies = [
+            "a=1; Expires=Wed, 21 Oct 2099 07:28:00 GMT; Path=/",
+            "b=2; Path=/",
+        ]
+        pook.get(url_404).reply(200).header("Set-Cookie", cookies[0]).header(
+            "set-cookie", cookies[1]
+        )
+
+        status, _, headers = self.make_request("GET", url_404)
+
+        assert status == 200
+        # httpx merges repeated headers in ``items``
+        items = getattr(headers, "multi_items", headers.items)()
+        assert [v for k, v in items if k.lower() == "set-cookie"] == cookies
+
     @pytest.mark.pook(allow_pending_mocks=True)
     def test_unmatched_headers_none_sent(self, url_404):
         """Header matching will run, but not match, on requests that send no headers."""

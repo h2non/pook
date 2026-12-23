@@ -229,6 +229,19 @@ class HTTPHeaderDict(MutableMapping):
             val = self._container[key.lower()]
             yield val[0], ", ".join([to_string_value(v) for v in val[1:]])
 
+    def iterlines(self):
+        """
+        Iterate over the header lines of a response. Duplicate headers are merged,
+        except for ``Set-Cookie``, which can't be: cookies can contain commas.
+        See https://www.rfc-editor.org/rfc/rfc9110.html#section-5.3
+        """
+        for key, merged in self.itermerged():
+            if key.lower() == "set-cookie":
+                for val in self.getlist(key):
+                    yield key, to_string_value(val)
+            else:
+                yield key, merged
+
     def items(self):
         return list(self.iteritems())
 

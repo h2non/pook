@@ -47,9 +47,7 @@ class AIOHTTPInterceptor(BaseInterceptor):
         res = mock._response
 
         # Aggregate headers as list of tuples for interface compatibility
-        headers = []
-        for key in res._headers:
-            headers.append((key, res._headers[key]))
+        headers = list(res._headers.iterlines())
 
         # Create mock equivalent HTTP response
         _res = HTTPResponse(request.session, req.method, self._url(urlunparse(req.url)))
