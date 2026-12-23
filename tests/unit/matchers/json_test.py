@@ -10,6 +10,8 @@ from pook.request import Request
     "expected, actual, matches",
     [
         ({"id": 1}, {"id": 1, "extra": "ignored"}, True),
+        ({"id": 1, "status": "a"}, {"id": 1, "status": "a", "extra": 2}, True),
+        ({"id": 1, "status": "a"}, {"id": 1, "extra": 2}, False),
         ({"details": {"id": 1}}, {"details": {"id": 1, "extra": 2}}, True),
         ({"details": {"id": 1}}, {"details": {"extra": 2}}, False),
         ({"id": 1}, {"id": 2}, False),
