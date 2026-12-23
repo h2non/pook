@@ -67,7 +67,9 @@ def local_responder():
     resource = HttpbinLikeResource()
     app.add_route("/status/{status:int}", resource, suffix="status")
 
-    with make_server("127.0.0.1", 8080, app) as httpd:
+    # falcon types one of the WSGI callbacks slightly more strictly than wsgiref
+    server = make_server("127.0.0.1", 8080, app)  # ty: ignore[invalid-argument-type]
+    with server as httpd:
 
         def run():
             httpd.serve_forever()

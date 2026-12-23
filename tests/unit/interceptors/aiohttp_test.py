@@ -83,7 +83,7 @@ async def test_request_tracing(url_404):
     on_start.assert_awaited_once()
     on_end.assert_awaited_once()
     # The end hook receives the mocked response
-    assert on_end.await_args.args[2].response is res
+    assert on_end.await_args_list[0].args[2].response is res
 
 
 @pytest.mark.asyncio

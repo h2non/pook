@@ -16,7 +16,9 @@ def test_add_custom_interceptor():
 
 
 def test_aiohttp_interceptor_loads_on_supported_aiohttp(recwarn):
-    assert interceptors._load_aiohttp_interceptor() is interceptors.AIOHTTPInterceptor
+    from pook.interceptors.aiohttp import AIOHTTPInterceptor
+
+    assert interceptors._load_aiohttp_interceptor() is AIOHTTPInterceptor
     assert not recwarn.list
 
 

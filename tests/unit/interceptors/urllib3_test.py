@@ -3,6 +3,7 @@ import urllib3
 import requests
 
 import pook
+from pook.interceptors import Urllib3Interceptor
 from tests.unit.fixtures import BINARY_FILE
 from tests.unit.interceptors.base import StandardTests
 
@@ -83,7 +84,7 @@ def test_chunked_response_contains_newline(url_404):
 def test_activate_disable():
     original = urllib3.connectionpool.HTTPConnectionPool.urlopen
 
-    interceptor = pook.interceptors.Urllib3Interceptor(pook.MockEngine)
+    interceptor = Urllib3Interceptor(pook.MockEngine)
     interceptor.activate()
     interceptor.disable()
 
