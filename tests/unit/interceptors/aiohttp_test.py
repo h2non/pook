@@ -67,6 +67,26 @@ async def test_binary_body(url_404):
 
 
 @pytest.mark.asyncio
+async def test_request_tracing(url_404):
+    """Mocked requests still run aiohttp's tracing hooks."""
+    pook.get(url_404).reply(200)
+    on_start = mock.AsyncMock()
+    on_end = mock.AsyncMock()
+    trace_config = aiohttp.TraceConfig()
+    trace_config.on_request_start.append(on_start)
+    trace_config.on_request_end.append(on_end)
+
+    async with aiohttp.ClientSession(trace_configs=[trace_config]) as session:
+        async with session.get(url_404) as res:
+            assert res.status == 200
+
+    on_start.assert_awaited_once()
+    on_end.assert_awaited_once()
+    # The end hook receives the mocked response
+    assert on_end.await_args.args[2].response is res
+
+
+@pytest.mark.asyncio
 async def test_json_matcher_json_payload(url_404):
     payload = {"foo": "bar"}
     pook.post(url_404).json(payload).reply(200).body(BINARY_FILE)
