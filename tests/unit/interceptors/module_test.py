@@ -1,4 +1,7 @@
+from types import SimpleNamespace
+
 import pytest
+from multidict import CIMultiDict
 
 from pook import interceptors
 
@@ -31,3 +34,14 @@ def test_aiohttp_older_than_3_12_1_warns_instead_of_failing(monkeypatch):
 
     with pytest.warns(UserWarning, match=r"requires aiohttp>=3\.12\.1"):
         assert interceptors._load_aiohttp_interceptor() is None
+
+
+def test_aiohttp_older_than_3_12_7_warns_about_response_cookies():
+    from pook.interceptors.aiohttp import _set_cookies
+
+    # ClientResponse._raw_cookie_headers is what marks aiohttp 3.12.7; leave it
+    # out to simulate an older release.
+    response = SimpleNamespace(headers=CIMultiDict({"Set-Cookie": "a=1"}))
+
+    with pytest.warns(UserWarning, match=r"requires aiohttp>=3\.12\.7"):
+        _set_cookies(response)  # ty: ignore[invalid-argument-type]
