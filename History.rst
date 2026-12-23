@@ -1,6 +1,28 @@
 History
 =======
 
+v2.2.2 / 2026-12-23
+-------------------------
+
+What's Changed
+^^^^^^^^^^^^^^
+
+  * interceptors: send repeated ``Set-Cookie`` response headers separately instead of joining them with a comma, by @Mohanad49 in https://github.com/h2non/pook/pull/202
+  * interceptors/aiohttp: set cookies from mocked responses, by @jharibo in https://github.com/h2non/pook/pull/204
+  * mock: fix ``AttributeError`` when a mock registered with ``add_mock()`` is used as a context manager or decorator, by @jharibo in https://github.com/h2non/pook/pull/209
+  * mock: name the unknown keyword argument in the error, by @jharibo in https://github.com/h2non/pook/pull/211
+
+Cookies set by a mocked aiohttp response are now stored in the session, so later requests in that session send them. This needs aiohttp 3.12.7 or later; with older versions pook warns when a mock sets a cookie.
+
+An unknown keyword argument, such as ``pook.get(url, nonsense=1)``, now raises ``PookInvalidArgument`` instead of ``ValueError``.
+
+New Contributors
+^^^^^^^^^^^^^^^^
+
+  * @Mohanad49 made their first contribution in https://github.com/h2non/pook/pull/202
+
+**Full Changelog**: https://github.com/h2non/pook/compare/v2.2.1...v2.2.2
+
 v2.2.1 / 2026-12-19
 -------------------------
 
