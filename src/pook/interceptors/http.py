@@ -1,5 +1,5 @@
 import socket
-from http.client import _CS_REQ_SENT, HTTPMessage  # type: ignore[attr-defined]
+from http.client import _CS_REQ_SENT, HTTPMessage  # ty: ignore[missing-module-member]
 from http.client import HTTPSConnection
 
 from http.client import (
@@ -7,7 +7,7 @@ from http.client import (
 )
 from unittest import mock
 
-from pook.request import Request  # type: ignore
+from pook.request import Request
 from pook.interceptors.base import BaseInterceptor
 
 PATCHES = ("http.client.HTTPConnection.request",)
@@ -92,8 +92,8 @@ class HTTPClientInterceptor(BaseInterceptor):
 
         conn.getresponse = getresponse
 
-        conn.__response = mockres  # type: ignore[attr-defined]
-        conn.__state = _CS_REQ_SENT  # type: ignore[attr-defined]
+        conn.__response = mockres
+        conn.__state = _CS_REQ_SENT
 
         # Path reader
         def read():

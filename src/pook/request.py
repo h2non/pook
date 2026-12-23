@@ -88,7 +88,9 @@ class Request:
 
     @property
     def rawurl(self):
-        return self._url if isregex(self._url) else urlunparse(self._url)
+        if isregex(self._url):
+            return self._url
+        return urlunparse(self._url)  # ty: ignore[no-matching-overload]
 
     @property
     def query(self):

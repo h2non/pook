@@ -1,5 +1,6 @@
 import functools
 from inspect import isfunction, ismethod
+from typing import TYPE_CHECKING
 
 from furl import furl
 
@@ -9,6 +10,9 @@ from .matcher import MatcherEngine
 from .matchers import init as matcher
 from .request import Request
 from .response import Response
+
+if TYPE_CHECKING:
+    from .engine import Engine
 
 
 def _append_funcs(target, items):
@@ -146,8 +150,8 @@ class Mock:
         self._delay = 0
         # Stores the mock persistance mode. `True` means it will live forever
         self._persist = False
-        # Optional binded engine where the mock belongs to
-        self._engine = None
+        # Engine the mock belongs to, set by the engine when the mock is registered
+        self._engine: Engine = None  # ty: ignore[invalid-assignment]
         # Store request-response mock matched calls
         self._calls = []
         # Stores the input request instance
@@ -216,7 +220,7 @@ class Mock:
             self: current Mock instance.
         """
         url = furl(self._request.rawurl)
-        url.path = path
+        url.path = path  # ty: ignore[invalid-assignment]
         self._request.url = url.url
         self.add_matcher(matcher("PathMatcher", path))
         return self

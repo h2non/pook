@@ -29,8 +29,8 @@ repos:
 
   - repo: local
     hooks:
-      - id: types
-        name: types
+      - id: ty
+        name: ty
         entry: hatch run types
         language: system
         pass_filenames: false
