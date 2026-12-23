@@ -7,6 +7,42 @@ import threading
 import pytest
 
 
+def pytest_configure(config: pytest.Config):
+    config.addinivalue_line(
+        "markers",
+        "pook(allow_pending_mocks): run the test with pook's own fixture and "
+        "verify that every registered mock was used",
+    )
+
+
+@pytest.fixture(autouse=True)
+def _pook_marker(request: pytest.FixtureRequest):
+    """
+    Implements ``@pytest.mark.pook`` for this test suite.
+
+    Marked tests run inside pook's own ``pook`` fixture. After the test, the
+    engine must have at least one registered mock, and every mock must have
+    been matched unless ``allow_pending_mocks=True``.
+    """
+    marker = request.node.get_closest_marker("pook")
+    if marker is None:
+        yield
+        return
+
+    engine = request.getfixturevalue("pook").engine()
+
+    yield
+
+    assert (
+        engine.mocks
+    ), "The test is marked with @pytest.mark.pook but registered no mocks."
+    if not marker.kwargs.get("allow_pending_mocks", False):
+        assert engine.isdone(), (
+            "Mocks left unused after the test. Pass allow_pending_mocks=True "
+            f"to the marker if that is intentional. Pending: {engine.pending_mocks()}"
+        )
+
+
 class HttpbinLikeResource:
     def on_get_status(self, req: falcon.Request, resp: falcon.Response, status: int):
         resp.set_header("x-pook-httpbinlike", "")
