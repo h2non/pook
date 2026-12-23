@@ -11,8 +11,8 @@ def _get_key(key_order):
         raw = reply_response_re.sub("", x)
         try:
             return key_order.index(raw)
-        except KeyError:
-            raise PookInvalidArgument(f"Unsupported argument: {x}")
+        except ValueError:
+            raise PookInvalidArgument(f"Unsupported argument: {x}") from None
 
     return key
 
