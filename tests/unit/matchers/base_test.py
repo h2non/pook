@@ -4,7 +4,7 @@ from pook.matchers.base import BaseMatcher
 
 
 class _BaseMatcher(BaseMatcher):
-    def match(self, x):
+    def match(self, request):
         pass
 
 
