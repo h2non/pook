@@ -267,3 +267,48 @@ def test_xml_not_matches(local_responder, mock):
     assert not matches
     assert len(errors) == 1
     assert errors[0].startswith("XMLMatcher:")
+
+
+@pytest.fixture
+def inactive_engine():
+    with pook.use():
+        pook.disable()
+        yield pook.engine()
+
+
+def test_added_mock_as_context_manager(inactive_engine, url_404):
+    mock = Mock(url=url_404, reply=200)
+    inactive_engine.add_mock(mock)
+
+    with mock:
+        assert urlopen(url_404).status == 200
+
+    assert mock.calls == 1
+    assert not inactive_engine.active
+
+
+def test_added_mock_as_decorator(inactive_engine, url_404):
+    mock = Mock(url=url_404, reply=200)
+    inactive_engine.add_mock(mock)
+
+    @mock
+    def fetch():
+        return urlopen(url_404).status
+
+    assert fetch() == 200
+    assert not inactive_engine.active
+    assert inactive_engine.mocks == []
+
+
+def test_unregistered_mock_as_context_manager_raises(mock):
+    with pytest.raises(RuntimeError, match="isn't registered with an engine"):
+        with mock:
+            pass
+
+
+def test_unregistered_mock_as_decorator_raises(mock):
+    with pytest.raises(RuntimeError, match="isn't registered with an engine"):
+
+        @mock
+        def fetch():
+            pass
