@@ -9,10 +9,9 @@ import aiohttp
 from aiohttp.helpers import TimerNoop
 from aiohttp.streams import EmptyStreamReader
 
-from pook.request import Request  # type: ignore
+from pook.request import Request
 from pook.interceptors.base import BaseInterceptor
 
-# Try to load yarl URL parser package used by aiohttp
 import multidict
 import yarl
 
@@ -73,14 +72,10 @@ class AIOHTTPInterceptor(BaseInterceptor):
         # Return response based on mock definition
         return _res
 
-    def _url(self, url) -> Optional[yarl.URL]:
-        return yarl.URL(url) if yarl else None
+    def _url(self, url) -> yarl.URL:
+        return yarl.URL(url)
 
     def activate(self) -> None:
-        # If not able to import aiohttp dependencies, skip
-        if not yarl or not multidict:
-            return None
-
         def _request(session, *args, **kwargs):
             request_middlewares = kwargs.get("middlewares", ())
             kwargs["middlewares"] = request_middlewares + (self,)

@@ -34,7 +34,7 @@ class XMLMatcher(BaseMatcher):
         if isinstance(data, str):
             self.expectation = xmltodict.parse(data)
 
-    def compare(self, data):
+    def compare(self, data):  # ty: ignore[incompatible-method-override]
         x = json.dumps(xmltodict.parse(data), sort_keys=True)
         y = json.dumps(self.expectation, sort_keys=True)
 

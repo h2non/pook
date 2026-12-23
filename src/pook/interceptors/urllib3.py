@@ -7,7 +7,7 @@ from http.client import (
 )
 from unittest import mock
 
-from pook.request import Request  # type: ignore
+from pook.request import Request
 from pook.interceptors.base import BaseInterceptor
 from pook.interceptors.http import URLLIB3_BYPASS
 
@@ -148,8 +148,9 @@ class Urllib3Interceptor(BaseInterceptor):
         if is_chunked_response(headers):
             body_chunks = body if isinstance(body, list) else [body]
 
-            body = ClientHTTPResponse(MockSock)  # type: ignore
-            body.fp = FakeChunkedResponseBody(body_chunks)  # type:ignore
+            body = ClientHTTPResponse(MockSock)  # ty: ignore[invalid-argument-type]
+            fp = FakeChunkedResponseBody(body_chunks)
+            body.fp = fp  # ty: ignore[invalid-assignment]
         else:
             # Assume that the body is a bytes-like object
             body = io.BytesIO(res._body)

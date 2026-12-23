@@ -29,7 +29,7 @@ class HttpxInterceptorBase(BaseInterceptor):
 
         try:
             patcher = mock.patch(path, handler)
-            _original_transport_for_url = patcher.get_original()[0]  # type: ignore[var-annotated]
+            _original_transport_for_url = patcher.get_original()[0]
             patcher.start()
         except Exception:
             pass
