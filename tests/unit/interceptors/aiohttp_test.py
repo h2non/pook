@@ -202,3 +202,31 @@ async def test_delay_trips_client_timeout(url_404):
     async with aiohttp.ClientSession(timeout=timeout) as session:
         with pytest.raises(asyncio.TimeoutError):
             await session.get(url_404)
+
+
+# A hostname, because aiohttp ignores cookies from IP addresses by default
+COOKIE_URL = "http://pook.test/"
+
+
+@pytest.mark.asyncio
+async def test_response_cookies():
+    """Cookies are available on the response and stored in the session's cookie jar."""
+    pook.get(COOKIE_URL).reply(200).header(
+        "Set-Cookie", "a=1; Expires=Wed, 21 Oct 2099 07:28:00 GMT; Path=/"
+    ).header("Set-Cookie", "b=2; Path=/")
+
+    async with aiohttp.ClientSession() as session:
+        async with session.get(COOKIE_URL) as res:
+            assert {k: v.value for k, v in res.cookies.items()} == {"a": "1", "b": "2"}
+        assert {c.key: c.value for c in session.cookie_jar} == {"a": "1", "b": "2"}
+
+
+@pytest.mark.asyncio
+async def test_response_cookies_sent_on_next_request():
+    pook.get(COOKIE_URL).reply(200).header("Set-Cookie", "a=1; Path=/")
+    pook.post(COOKIE_URL).header("Cookie", "a=1").reply(204)
+
+    async with aiohttp.ClientSession() as session:
+        await session.get(COOKIE_URL)
+        res = await session.post(COOKIE_URL)
+        assert res.status == 204

@@ -1,5 +1,6 @@
 import asyncio
 import inspect
+import warnings
 from http.client import responses as http_reasons
 from typing import Callable, Optional, Union
 from unittest import mock
@@ -61,6 +62,7 @@ class AIOHTTPInterceptor(BaseInterceptor):
             [(bytes(k, "utf-8"), bytes(v, "utf-8")) for k, v in headers]
         )
         _res._headers = multidict.CIMultiDictProxy(multidict.CIMultiDict(headers))
+        _set_cookies(_res)
 
         if res._body:
             _res.content = SimpleContent(res._body)
@@ -123,6 +125,31 @@ async def _read_body(body: Union[aiohttp.payload.Payload, bytes]) -> Optional[by
         # file. Reading is only for matching, so fail body matchers instead
         # of breaking the request: mocks that ignore the body still match.
         return None
+
+
+def _set_cookies(response: aiohttp.ClientResponse) -> None:
+    """
+    Sets the response cookies from its ``Set-Cookie`` headers.
+
+    aiohttp does this in ``ClientResponse.start()``, which reads the response
+    from a connection, so it never runs for a mocked response. The session
+    updates its cookie jar from the same attribute.
+    """
+    cookies = tuple(response.headers.getall("Set-Cookie", ()))
+    if not cookies:
+        return
+
+    # aiohttp reads cookies from this attribute since 3.12.7
+    if not hasattr(response, "_raw_cookie_headers"):
+        warnings.warn(
+            f"pook's support for aiohttp response cookies requires "
+            f"aiohttp>=3.12.7, but {aiohttp.__version__} is installed: cookies "
+            f"from mocked responses will not be set. Upgrade aiohttp to use them.",
+            stacklevel=2,
+        )
+        return
+
+    response._raw_cookie_headers = cookies
 
 
 class SimpleContent(EmptyStreamReader):
