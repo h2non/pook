@@ -151,7 +151,7 @@ class Mock:
         # Stores the mock persistance mode. `True` means it will live forever
         self._persist = False
         # Engine the mock belongs to, set by the engine when the mock is registered
-        self._engine: Engine = None  # ty: ignore[invalid-assignment]
+        self._engine: Engine | None = None
         # Store request-response mock matched calls
         self._calls = []
         # Stores the input request instance
@@ -802,6 +802,21 @@ class Mock:
 
         return True, []
 
+    def _registered_engine(self):
+        """
+        Returns the engine the mock is registered with.
+
+        Raises:
+            RuntimeError: if the mock was never registered with an engine.
+        """
+        if self._engine is None:
+            raise RuntimeError(
+                "This mock isn't registered with an engine. Create it with "
+                "pook.get(...) or similar, or register it with "
+                "pook.engine().add_mock(mock)."
+            )
+        return self._engine
+
     def __call__(self, fn):
         """
         Overload Mock instance as callable object in order to be used
@@ -823,20 +838,22 @@ class Mock:
         if not isfunction(fn) and not ismethod(fn):
             raise TypeError("first argument must be a method or function")
 
+        engine = self._registered_engine()
+
         # Remove mock to prevent decorator definition scope collision
-        self._engine.remove_mock(self)
+        engine.remove_mock(self)
 
         @functools.wraps(fn)
         def decorator(*args, **kw):
             # Re-register mock on decorator call
-            self._engine.add_mock(self)
+            engine.add_mock(self)
 
             # Force engine activation, if available
             # This prevents state issue while declaring mocks as decorators.
             # This might be removed in the future.
-            engine_active = self._engine.active
+            engine_active = engine.active
             if not engine_active:
-                self._engine.activate()
+                engine.activate()
 
             # Call decorated target function
             try:
@@ -844,11 +861,11 @@ class Mock:
             finally:
                 # Finally remove mock after function execution
                 # to prevent shared state
-                self._engine.remove_mock(self)
+                engine.remove_mock(self)
 
                 # If the engine was not previously active, disable it
                 if not engine_active:
-                    self._engine.disable()
+                    engine.disable()
 
         return decorator
 
@@ -881,13 +898,15 @@ class Mock:
         """
         Implements context manager enter interface.
         """
+        engine = self._registered_engine()
+
         # Make mock persistent if using default times
         if self._times == 1:
             self._persist = True
 
         # Automatically enable the mock engine, if needed
-        if not self._engine.active:
-            self._engine.activate()
+        if not engine.active:
+            engine.activate()
             self._disable_engine = True
 
         return self
@@ -902,7 +921,7 @@ class Mock:
         # Automatically disable the mock engine, if needed
         if getattr(self, "_disable_engine", False):
             self._disable_engine = False
-            self._engine.disable()
+            self._registered_engine().disable()
 
         if etype is not None:
             raise value

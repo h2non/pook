@@ -149,8 +149,6 @@ class Engine:
 
         # Create the new HTTP mock expectation
         mock = Mock(url=url, **kw)
-        # Expose current engine instance via mock
-        mock._engine = self
         # Register the mock in the current engine
         self.add_mock(mock)
 
@@ -164,6 +162,8 @@ class Engine:
         Arguments:
             mock (pook.Mock): mock instance to add.
         """
+        # Expose current engine instance via mock
+        mock._engine = self
         self.mocks.append(mock)
 
     def remove_mock(self, mock):
