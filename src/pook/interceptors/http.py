@@ -28,6 +28,17 @@ def HTTPResponse(*args, **kw):
     return HTTPResponse(*args, **kw)
 
 
+def encode_chunks(chunks):
+    """
+    Encodes the body of a ``Transfer-Encoding: chunked`` response.
+
+    Each chunk is sent after its size, and a size of 0 ends the body.
+    """
+    # An empty chunk would end the body early
+    chunks = [chunk for chunk in chunks if chunk]
+    return b"".join(b"%X\r\n%b\r\n" % (len(c), c) for c in [*chunks, b""])
+
+
 class SocketMock(socket.socket):
     def __init__(self):
         pass
@@ -70,8 +81,8 @@ class HTTPClientInterceptor(BaseInterceptor):
         # Shortcut to mock response
         res = mock._response
         res_body = res._body or b""
-        if isinstance(res_body, list):
-            res_body = b"".join(res_body)
+        chunks = res_body if isinstance(res_body, list) else [res_body]
+        res_body = b"".join(chunks)
 
         mockres = HTTPResponse(SocketMock(), method=method, url=url)
         mockres.version = 11
@@ -80,21 +91,26 @@ class HTTPClientInterceptor(BaseInterceptor):
         mockres.code = res._status
         mockres.reason = http_reasons.get(res._status)
         mockres.headers = HTTPMessage()
-        mockres.length = len(res_body)
-        # Buffered like a real response, which peek() needs
-        mockres.fp = io.BufferedReader(io.BytesIO(res_body))
-        # fp holds the plain body, without chunk sizes, even if the headers say
-        # it is chunked. The default, "UNKNOWN", is truthy, so always set this.
-        mockres.chunked = False
 
         for hkey, hval in res._headers.iterlines():
             mockres.headers.add_header(hkey, hval)
 
-        if "Transfer-Encoding" in mockres.headers:
-            # The size of a chunked body isn't known until it has been read
+        # Set what http.client sets when it parses the headers of a response
+        transfer_encoding = mockres.headers.get("Transfer-Encoding")
+        mockres.chunked = (transfer_encoding or "").lower() == "chunked"
+        mockres.chunk_left = None
+        if mockres.chunked:
+            res_body = encode_chunks(chunks)
+        if transfer_encoding:
+            # The size of the body isn't known until it has been read
             mockres.length = None
-        elif "Content-Length" not in mockres.headers:
-            mockres.headers["Content-Length"] = str(mockres.length)
+        else:
+            mockres.length = len(res_body)
+            if "Content-Length" not in mockres.headers:
+                mockres.headers["Content-Length"] = str(mockres.length)
+
+        # Buffered like a real response, which peek() needs
+        mockres.fp = io.BufferedReader(io.BytesIO(res_body))
 
         def getresponse():
             return mockres

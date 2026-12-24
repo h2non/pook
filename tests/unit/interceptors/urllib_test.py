@@ -85,6 +85,21 @@ def test_read_methods():
 
 
 @pytest.mark.pook
+def test_chunked_response_keeps_chunks():
+    """``read1`` and ``peek`` stop at the end of each chunk, as in http.client."""
+    pook.get("http://example.com").reply(200).body(
+        ["Hello ", "", "from pook"], chunked=True
+    )
+    res = urlopen("http://example.com")
+
+    assert res.chunked is True
+    assert res.peek() == b"Hello "
+    assert res.read1() == b"Hello "
+    assert res.read1() == b"from pook"
+    assert res.read1() == b""
+
+
+@pytest.mark.pook
 def test_urllib_ssl():
     pook.get("https://example.com").reply(200).body("Hello from pook")
     res = urlopen("https://example.com")

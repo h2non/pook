@@ -81,6 +81,17 @@ def test_chunked_response_list(url_404):
     assert_chunked_response(url_404, ["a", "b", "c"], [b"a", b"b", b"c"])
 
 
+@pytest.mark.pook
+def test_chunked_response_list_is_not_changed(url_404):
+    chunks = [b"a", b"b"]
+    pook.get(url_404).times(2).reply(200).body(chunks, chunked=True)
+
+    for _ in range(2):
+        assert urllib3.PoolManager().request("GET", url_404).read() == b"ab"
+
+    assert chunks == [b"a", b"b"]
+
+
 def test_chunked_response_str(url_404):
     assert_chunked_response(url_404, "text", [b"text"])
 
