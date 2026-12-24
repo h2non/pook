@@ -44,4 +44,4 @@ __author__ = "Tomas Aparicio"
 __license__ = "MIT"
 
 # Current version
-__version__ = "2.2.2"
+__version__ = "2.3.0"
