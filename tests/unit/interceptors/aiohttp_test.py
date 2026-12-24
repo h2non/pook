@@ -22,6 +22,16 @@ class TestStandardAiohttp(StandardTests):
             response_content = await response.read()
             return response.status, response_content, response.headers
 
+    async def aread_pieces(self, url, mode, size):
+        async with aiohttp.ClientSession() as session:
+            async with session.get(url) as response:
+                content = response.content
+                if mode == "partial":
+                    return [await content.read(size), await content.read()]
+                if mode == "lines":
+                    return [line async for line in content]
+                return [chunk async for chunk in content.iter_chunked(size)]
+
 
 def _pook_url(url):
     return pook.head(url).reply(200).mock
@@ -64,6 +74,52 @@ async def test_binary_body(url_404):
     async with aiohttp.ClientSession() as session:
         req = await session.get(url_404)
         assert await req.read() == BINARY_FILE
+
+
+@pytest.mark.asyncio
+async def test_large_body(url_404):
+    """Bodies larger than the stream's buffer limit are returned whole."""
+    body = b"0123456789abcdef" * 2**16
+    pook.get(url_404).times(2).reply(200).body(body)
+    async with aiohttp.ClientSession() as session:
+        res = await session.get(url_404)
+        assert await res.read() == body
+
+        res = await session.get(url_404)
+        chunks = [chunk async for chunk in res.content.iter_chunked(2**16)]
+        assert b"".join(chunks) == body
+        assert max(map(len, chunks)) <= 2**16
+
+
+@pytest.mark.asyncio
+async def test_chunked_response_keeps_chunks(url_404):
+    """``iter_chunks`` returns the chunks as the server sent them."""
+    pook.get(url_404).reply(200).body(["Hello ", "", "from pook"], chunked=True)
+    async with aiohttp.ClientSession() as session:
+        res = await session.get(url_404)
+        chunks = [chunk async for chunk in res.content.iter_chunks()]
+    assert chunks == [(b"Hello ", True), (b"from pook", True)]
+
+
+@pytest.mark.asyncio
+async def test_read_after_release(url_404):
+    """An unread body can't be read after the response is released."""
+    pook.get(url_404).reply(200).body("hello from pook")
+    async with aiohttp.ClientSession() as session:
+        async with session.get(url_404) as res:
+            pass
+        with pytest.raises(aiohttp.ClientConnectionError):
+            await res.read()
+
+
+@pytest.mark.asyncio
+async def test_read_again_after_release(url_404):
+    """aiohttp keeps a body that was read before the response is released."""
+    pook.get(url_404).reply(200).body("hello from pook")
+    async with aiohttp.ClientSession() as session:
+        async with session.get(url_404) as res:
+            await res.read()
+        assert await res.text() == "hello from pook"
 
 
 @pytest.mark.asyncio

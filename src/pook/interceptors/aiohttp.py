@@ -8,7 +8,7 @@ from urllib.parse import urlunparse
 
 import aiohttp
 from aiohttp.helpers import TimerNoop
-from aiohttp.streams import EmptyStreamReader
+from aiohttp.streams import EmptyStreamReader, StreamReader
 
 from pook.request import Request
 from pook.interceptors.base import BaseInterceptor
@@ -65,7 +65,10 @@ class AIOHTTPInterceptor(BaseInterceptor):
         _set_cookies(_res)
 
         if res._body:
-            _res.content = SimpleContent(res._body)
+            transfer_encoding = _res.headers.get("Transfer-Encoding", "")
+            _res.content = SimpleContent(
+                res._body, chunked=transfer_encoding.lower() == "chunked"
+            )
         else:
             # Define `_content` attribute with an empty string to
             # force do not read from stream (which won't exists)
@@ -152,13 +155,24 @@ def _set_cookies(response: aiohttp.ClientResponse) -> None:
     response._raw_cookie_headers = cookies
 
 
-class SimpleContent(EmptyStreamReader):
-    def __init__(self, content, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.content = content
+class SimpleContent(StreamReader):
+    """
+    A stream that already holds the whole mocked body, so that every way of
+    reading from it behaves as it does for a real response.
+    """
 
-    async def read(self, n=-1):
-        return self.content
+    def __init__(self, content, *, chunked=False):
+        # The stream only uses the protocol to pause and resume the connection
+        protocol = mock.Mock(_reading_paused=False)
+        super().__init__(protocol, limit=2**16, loop=asyncio.get_running_loop())
+        for chunk in content if isinstance(content, list) else [content]:
+            # Mark where each chunk ends, for iter_chunks() and readchunk()
+            if chunked:
+                self.begin_http_chunk_receiving()
+            self.feed_data(chunk)
+            if chunked:
+                self.end_http_chunk_receiving()
+        self.feed_eof()
 
 
 def HTTPResponse(session: aiohttp.ClientSession, *args, **kw):
