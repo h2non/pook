@@ -65,7 +65,10 @@ class AIOHTTPInterceptor(BaseInterceptor):
         _set_cookies(_res)
 
         if res._body:
-            _res.content = SimpleContent(res._body)
+            transfer_encoding = _res.headers.get("Transfer-Encoding", "")
+            _res.content = SimpleContent(
+                res._body, chunked=transfer_encoding.lower() == "chunked"
+            )
         else:
             # Define `_content` attribute with an empty string to
             # force do not read from stream (which won't exists)
@@ -158,11 +161,17 @@ class SimpleContent(StreamReader):
     reading from it behaves as it does for a real response.
     """
 
-    def __init__(self, content):
+    def __init__(self, content, *, chunked=False):
         # The stream only uses the protocol to pause and resume the connection
         protocol = mock.Mock(_reading_paused=False)
         super().__init__(protocol, limit=2**16, loop=asyncio.get_running_loop())
-        self.feed_data(b"".join(content) if isinstance(content, list) else content)
+        for chunk in content if isinstance(content, list) else [content]:
+            # Mark where each chunk ends, for iter_chunks() and readchunk()
+            if chunked:
+                self.begin_http_chunk_receiving()
+            self.feed_data(chunk)
+            if chunked:
+                self.end_http_chunk_receiving()
         self.feed_eof()
 
 

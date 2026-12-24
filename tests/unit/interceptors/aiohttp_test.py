@@ -80,10 +80,25 @@ async def test_binary_body(url_404):
 async def test_large_body(url_404):
     """Bodies larger than the stream's buffer limit are returned whole."""
     body = b"0123456789abcdef" * 2**16
-    pook.get(url_404).reply(200).body(body)
+    pook.get(url_404).times(2).reply(200).body(body)
     async with aiohttp.ClientSession() as session:
         res = await session.get(url_404)
         assert await res.read() == body
+
+        res = await session.get(url_404)
+        chunks = [chunk async for chunk in res.content.iter_chunked(2**16)]
+        assert b"".join(chunks) == body
+        assert max(map(len, chunks)) <= 2**16
+
+
+@pytest.mark.asyncio
+async def test_chunked_response_keeps_chunks(url_404):
+    """``iter_chunks`` returns the chunks as the server sent them."""
+    pook.get(url_404).reply(200).body(["Hello ", "", "from pook"], chunked=True)
+    async with aiohttp.ClientSession() as session:
+        res = await session.get(url_404)
+        chunks = [chunk async for chunk in res.content.iter_chunks()]
+    assert chunks == [(b"Hello ", True), (b"from pook", True)]
 
 
 @pytest.mark.asyncio
