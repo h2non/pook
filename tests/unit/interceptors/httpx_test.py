@@ -1,3 +1,4 @@
+import gzip
 from itertools import zip_longest
 
 import httpx
@@ -72,6 +73,28 @@ def test_sync(lib, url_404):
     response = lib.get(url_404)
 
     assert response.status_code == 200
+
+
+def test_sync_compressed_body(lib, url_404):
+    pook.get(url_404).times(2).reply(200).header("Content-Encoding", "gzip").body(
+        gzip.compress(b"hello from pook")
+    )
+
+    assert lib.get(url_404).text == "hello from pook"
+
+    with lib.stream("GET", url_404) as response:
+        assert b"".join(response.iter_bytes(4)) == b"hello from pook"
+
+
+async def test_async_compressed_body(lib, url_404):
+    pook.get(url_404).reply(200).header("Content-Encoding", "gzip").body(
+        gzip.compress(b"hello from pook")
+    )
+
+    async with lib.AsyncClient() as client:
+        response = await client.get(url_404)
+
+    assert response.text == "hello from pook"
 
 
 async def test_async(lib, url_404):
