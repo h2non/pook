@@ -88,12 +88,23 @@ async def test_large_body(url_404):
 
 @pytest.mark.asyncio
 async def test_read_after_release(url_404):
-    """The mocked body stays readable after the response is released."""
+    """An unread body can't be read after the response is released."""
     pook.get(url_404).reply(200).body("hello from pook")
     async with aiohttp.ClientSession() as session:
         async with session.get(url_404) as res:
             pass
-        assert await res.read() == b"hello from pook"
+        with pytest.raises(aiohttp.ClientConnectionError):
+            await res.read()
+
+
+@pytest.mark.asyncio
+async def test_read_again_after_release(url_404):
+    """aiohttp keeps a body that was read before the response is released."""
+    pook.get(url_404).reply(200).body("hello from pook")
+    async with aiohttp.ClientSession() as session:
+        async with session.get(url_404) as res:
+            await res.read()
+        assert await res.text() == "hello from pook"
 
 
 @pytest.mark.asyncio

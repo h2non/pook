@@ -165,11 +165,6 @@ class SimpleContent(StreamReader):
         self.feed_data(b"".join(content) if isinstance(content, list) else content)
         self.feed_eof()
 
-    def set_exception(self, *args, **kwargs):
-        # aiohttp calls this when the response is released, to make later reads
-        # fail. The mocked body doesn't need a connection, so keep it readable.
-        pass
-
 
 def HTTPResponse(session: aiohttp.ClientSession, *args, **kw):
     response_cls = session._response_class
