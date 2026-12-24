@@ -104,6 +104,7 @@ def test_urllib_clear():
     # http.client counts the length down as the body is read
     assert res.length == 15
     assert res.read() == b"Hello from pook"
+    assert res.length == 0
     assert res.version == 11
     assert res.headers.get("Content-Length") == "15"
 
