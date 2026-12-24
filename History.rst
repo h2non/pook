@@ -1,6 +1,30 @@
 History
 =======
 
+v2.3.0 / 2026-12-24
+-------------------------
+
+What's Changed
+^^^^^^^^^^^^^^
+
+  * matchers/json: add ``json(..., subset=True)`` to allow extra object fields in the request body, by @Rice-one in https://github.com/h2non/pook/pull/203 (fixes #133)
+  * matchers: stop negated expressions such as ``param("x", "!!a")`` from matching the value they exclude, by @Rustam751 in https://github.com/h2non/pook/pull/201
+  * interceptors: fix reading mocked responses in pieces (part of the body, by line or by chunk), by @jharibo in https://github.com/h2non/pook/pull/213
+
+Mocked responses now behave like real ones when their body is read. Before, pook was more lenient, such as returning the whole body again on every read, which could hide bugs in the code being tested. If a test starts failing after you upgrade, check whether it relies on something a real response wouldn't do. The differences are:
+
+  * urllib and ``http.client``: a body can only be read once, and not after the response is closed. The response to a ``HEAD`` request has no body, even if the mock defines one.
+  * urllib and ``http.client``: ``response.length`` counts down as the body is read, and is ``None`` for chunked responses.
+  * aiohttp: ``response.content`` can only be read once, though ``response.read()``, ``text()`` and ``json()`` can still be repeated before the response is released. Reading a body for the first time after the response is released raises ``ClientConnectionError``.
+  * urllib, ``http.client`` and aiohttp: a mocked body given as a list is read as bytes, instead of being returned as the list.
+
+New Contributors
+^^^^^^^^^^^^^^^^
+
+  * @Rice-one made their first contribution in https://github.com/h2non/pook/pull/203
+
+**Full Changelog**: https://github.com/h2non/pook/compare/v2.2.2...v2.3.0
+
 v2.2.2 / 2026-12-23
 -------------------------
 
