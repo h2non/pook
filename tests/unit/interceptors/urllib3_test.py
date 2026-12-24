@@ -22,6 +22,14 @@ class TestStandardUrllib3(StandardTests):
         response = http.request(method, url, content, headers=req_headers)
         return response.status, response.read(), response.headers
 
+    def read_pieces(self, url, mode, size):
+        response = urllib3.PoolManager().request("GET", url, preload_content=False)
+        if mode == "partial":
+            return [response.read(size), response.read()]
+        if mode == "lines":
+            return list(response)
+        return list(response.stream(size))
+
 
 class TestStandardRequests(StandardTests):
     def make_request(self, method, url, content=None, headers=None):
@@ -35,6 +43,14 @@ class TestStandardRequests(StandardTests):
 
         response = requests.request(method, url, data=content, headers=req_headers)
         return response.status_code, response.content, response.headers
+
+    def read_pieces(self, url, mode, size):
+        response = requests.get(url, stream=True)
+        if mode == "partial":
+            return [response.raw.read(size), response.raw.read()]
+        if mode == "lines":
+            return list(response.iter_lines())
+        return list(response.iter_content(size))
 
     @pytest.mark.pook
     def test_multiple_set_cookie_response_headers(self, url_404):

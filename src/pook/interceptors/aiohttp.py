@@ -8,7 +8,7 @@ from urllib.parse import urlunparse
 
 import aiohttp
 from aiohttp.helpers import TimerNoop
-from aiohttp.streams import EmptyStreamReader
+from aiohttp.streams import EmptyStreamReader, StreamReader
 
 from pook.request import Request
 from pook.interceptors.base import BaseInterceptor
@@ -152,13 +152,23 @@ def _set_cookies(response: aiohttp.ClientResponse) -> None:
     response._raw_cookie_headers = cookies
 
 
-class SimpleContent(EmptyStreamReader):
-    def __init__(self, content, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.content = content
+class SimpleContent(StreamReader):
+    """
+    A stream that already holds the whole mocked body, so that every way of
+    reading from it behaves as it does for a real response.
+    """
 
-    async def read(self, n=-1):
-        return self.content
+    def __init__(self, content):
+        # The stream only uses the protocol to pause and resume the connection
+        protocol = mock.Mock(_reading_paused=False)
+        super().__init__(protocol, limit=2**16, loop=asyncio.get_running_loop())
+        self.feed_data(b"".join(content) if isinstance(content, list) else content)
+        self.feed_eof()
+
+    def set_exception(self, *args, **kwargs):
+        # aiohttp calls this when the response is released, to make later reads
+        # fail. The mocked body doesn't need a connection, so keep it readable.
+        pass
 
 
 def HTTPResponse(session: aiohttp.ClientSession, *args, **kw):

@@ -16,6 +16,10 @@ def lib(request):
     return request.param
 
 
+def _first_and_rest(chunks):
+    return [chunks[0], b"".join(chunks[1:])]
+
+
 class TestStandardAsyncHttpx(StandardTests):
     is_async = True
 
@@ -31,6 +35,15 @@ class TestStandardAsyncHttpx(StandardTests):
             content = await response.aread()
             return response.status_code, content, response.headers
 
+    async def aread_pieces(self, url, mode, size):
+        async with self.lib.AsyncClient() as client:
+            async with client.stream("GET", url) as response:
+                if mode == "lines":
+                    return [line.encode() async for line in response.aiter_lines()]
+                chunks = [chunk async for chunk in response.aiter_bytes(size)]
+                # httpx has no method to read a given number of bytes
+                return _first_and_rest(chunks) if mode == "partial" else chunks
+
 
 class TestStandardSyncHttpx(StandardTests):
     @pytest.fixture(autouse=True)
@@ -43,6 +56,14 @@ class TestStandardSyncHttpx(StandardTests):
         )
         content = response.read()
         return response.status_code, content, response.headers
+
+    def read_pieces(self, url, mode, size):
+        with self.lib.stream("GET", url) as response:
+            if mode == "lines":
+                return [line.encode() for line in response.iter_lines()]
+            chunks = list(response.iter_bytes(size))
+            # httpx has no method to read a given number of bytes
+            return _first_and_rest(chunks) if mode == "partial" else chunks
 
 
 def test_sync(lib, url_404):

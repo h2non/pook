@@ -151,6 +151,9 @@ class Urllib3Interceptor(BaseInterceptor):
             body = ClientHTTPResponse(MockSock)  # ty: ignore[invalid-argument-type]
             fp = FakeChunkedResponseBody(body_chunks)
             body.fp = fp  # ty: ignore[invalid-assignment]
+            # Normally set when http.client parses the response headers
+            body.chunked = True
+            body.chunk_left = None
         else:
             # Assume that the body is a bytes-like object
             body = io.BytesIO(res._body)

@@ -22,6 +22,16 @@ class TestStandardAiohttp(StandardTests):
             response_content = await response.read()
             return response.status, response_content, response.headers
 
+    async def aread_pieces(self, url, mode, size):
+        async with aiohttp.ClientSession() as session:
+            async with session.get(url) as response:
+                content = response.content
+                if mode == "partial":
+                    return [await content.read(size), await content.read()]
+                if mode == "lines":
+                    return [line async for line in content]
+                return [chunk async for chunk in content.iter_chunked(size)]
+
 
 def _pook_url(url):
     return pook.head(url).reply(200).mock
@@ -64,6 +74,26 @@ async def test_binary_body(url_404):
     async with aiohttp.ClientSession() as session:
         req = await session.get(url_404)
         assert await req.read() == BINARY_FILE
+
+
+@pytest.mark.asyncio
+async def test_large_body(url_404):
+    """Bodies larger than the stream's buffer limit are returned whole."""
+    body = b"0123456789abcdef" * 2**16
+    pook.get(url_404).reply(200).body(body)
+    async with aiohttp.ClientSession() as session:
+        res = await session.get(url_404)
+        assert await res.read() == body
+
+
+@pytest.mark.asyncio
+async def test_read_after_release(url_404):
+    """The mocked body stays readable after the response is released."""
+    pook.get(url_404).reply(200).body("hello from pook")
+    async with aiohttp.ClientSession() as session:
+        async with session.get(url_404) as res:
+            pass
+        assert await res.read() == b"hello from pook"
 
 
 @pytest.mark.asyncio
