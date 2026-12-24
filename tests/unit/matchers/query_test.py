@@ -55,6 +55,8 @@ def test_repeated_query_values_match(expectation, query):
         ({"x": ["a"]}, "x=a&x=a"),
         ({"x": [re.compile("^a$"), re.compile("^b$")]}, "x=a&x=c"),
         ({"x": "a"}, "x=a&x=b"),
+        ({"x": "!!a"}, "x=a"),
+        ({"x": ["!!a", "!!b"]}, "x=a&x=b"),
     ],
 )
 def test_repeated_query_values_mismatch(expectation, query):
