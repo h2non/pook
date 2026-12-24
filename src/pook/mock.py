@@ -1,5 +1,6 @@
 import functools
-from inspect import isfunction, ismethod
+from contextlib import contextmanager
+from inspect import iscoroutinefunction, isfunction, ismethod
 from typing import TYPE_CHECKING
 
 from furl import furl
@@ -846,8 +847,8 @@ class Mock:
         # Remove mock to prevent decorator definition scope collision
         engine.remove_mock(self)
 
-        @functools.wraps(fn)
-        def decorator(*args, **kw):
+        @contextmanager
+        def registered():
             # Re-register mock on decorator call
             engine.add_mock(self)
 
@@ -858,9 +859,9 @@ class Mock:
             if not engine_active:
                 engine.activate()
 
-            # Call decorated target function
+            # Run decorated target function
             try:
-                return fn(*args, **kw)
+                yield
             finally:
                 # Finally remove mock after function execution
                 # to prevent shared state
@@ -869,6 +870,20 @@ class Mock:
                 # If the engine was not previously active, disable it
                 if not engine_active:
                     engine.disable()
+
+        if iscoroutinefunction(fn):
+            # Await the coroutine here, so the mock is active while it runs
+            @functools.wraps(fn)
+            async def async_decorator(*args, **kw):
+                with registered():
+                    return await fn(*args, **kw)
+
+            return async_decorator
+
+        @functools.wraps(fn)
+        def decorator(*args, **kw):
+            with registered():
+                return fn(*args, **kw)
 
         return decorator
 
