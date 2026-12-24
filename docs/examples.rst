@@ -51,6 +51,14 @@ Featured JSON body matching
 
 .. literalinclude:: ../examples/json_matching.py
 
+By default, JSON bodies must have equivalent values. To allow additional
+object fields, use ``subset=True`` with a request matcher::
+
+    pook.post('http://example.com/items').json({'id': 42}, subset=True).reply(200)
+
+This also permits extra fields in nested objects. Arrays (including their
+contents and order) and other JSON values must still match exactly.
+
 
 
 JSONSchema based body matching

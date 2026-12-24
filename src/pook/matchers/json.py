@@ -4,6 +4,17 @@ from ..assertion import equal
 from .base import BaseMatcher
 
 
+def _select_fields(expected, actual):
+    """Keep only requested object fields, leaving other JSON values intact."""
+    if isinstance(expected, dict) and isinstance(actual, dict):
+        return {
+            key: _select_fields(value, actual[key])
+            for key, value in expected.items()
+            if key in actual
+        }
+    return actual
+
+
 class JSONMatcher(BaseMatcher):
     """
     Match JSON documents of equivalent value.
@@ -24,8 +35,11 @@ class JSONMatcher(BaseMatcher):
     Use ``BodyMatcher`` to strictly match the exact textual structure.
     """
 
-    def __init__(self, data):
+    def __init__(self, data, *, subset=False):
+        if subset and not isinstance(data, str):
+            data = json.dumps(data)
         BaseMatcher.__init__(self, data)
+        self.subset = subset
 
         if isinstance(data, str):
             self.expectation = json.loads(data)
@@ -33,6 +47,9 @@ class JSONMatcher(BaseMatcher):
     @BaseMatcher.matcher
     def match(self, req):
         x = json.dumps(self.expectation, sort_keys=True, indent=4)
-        y = json.dumps(req.json, sort_keys=True, indent=4)
+        actual = req.json
+        if self.subset:
+            actual = _select_fields(self.expectation, actual)
+        y = json.dumps(actual, sort_keys=True, indent=4)
 
         return equal(x, y)
