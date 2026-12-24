@@ -10,6 +10,7 @@ import pook
 from pook.exceptions import PookNoMatches
 from pook.mock import Mock
 from pook.request import Request
+from pook.response import Response
 from tests.unit.fixtures import BINARY_FILE, BINARY_FILE_PATH
 
 
@@ -312,3 +313,10 @@ def test_unregistered_mock_as_decorator_raises(mock):
         @mock
         def fetch():
             pass
+
+
+def test_response_body_does_not_change_the_given_list():
+    chunks = ["foo", b"bar"]
+    response = Response().body(chunks, chunked=True)
+    assert response._body == [b"foo", b"bar"]
+    assert chunks == ["foo", b"bar"]

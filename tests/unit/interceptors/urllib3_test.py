@@ -84,7 +84,7 @@ def test_chunked_response_contains_newline(url_404):
 def test_activate_disable():
     original = urllib3.connectionpool.HTTPConnectionPool.urlopen
 
-    interceptor = Urllib3Interceptor(pook.MockEngine)
+    interceptor = Urllib3Interceptor(pook.Engine())
     interceptor.activate()
     interceptor.disable()
 

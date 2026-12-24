@@ -1,6 +1,13 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
+
 from ..headers import to_string_value
 from ..regex import Pattern
 from .base import BaseMatcher, ExistsMatcher
+
+if TYPE_CHECKING:
+    from ..request import Request
 
 
 class HeadersMatcher(BaseMatcher):
@@ -8,13 +15,13 @@ class HeadersMatcher(BaseMatcher):
     Headers HTTP request matcher.
     """
 
-    def __init__(self, headers):
+    def __init__(self, headers: dict[str, Any]) -> None:
         if not isinstance(headers, dict):
             raise TypeError("headers must be a dictionary")
         BaseMatcher.__init__(self, headers)
 
     @BaseMatcher.matcher
-    def match(self, req):
+    def match(self, req: Request) -> bool:
         for key in self.expectation:
             assert key in req.headers, f"Header '{key}' not present"
 
@@ -36,7 +43,7 @@ class HeadersMatcher(BaseMatcher):
 
         return True
 
-    def to_comparable_value(self, value):
+    def to_comparable_value(self, value: Any) -> str | Pattern[Any] | None:
         """
         Return a comparable version of ``value``.
 

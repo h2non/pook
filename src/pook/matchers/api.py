@@ -1,3 +1,7 @@
+from __future__ import annotations
+
+from typing import Any
+
 from .base import BaseMatcher
 from .body import BodyMatcher
 from .headers import HeaderExistsMatcher, HeadersMatcher
@@ -30,7 +34,7 @@ __all__ = (
 
 # List of built-in matchers
 # This is intended to be mutable.
-matchers = [
+matchers: list[type[BaseMatcher]] = [
     MethodMatcher,
     URLMatcher,
     HeadersMatcher,
@@ -46,7 +50,7 @@ matchers = [
 ]
 
 
-def add(*matcher):
+def add(*matcher: type[BaseMatcher]) -> None:
     """
     Registers one or multiple matchers to be used by default from
     mocking engine.
@@ -57,22 +61,23 @@ def add(*matcher):
     [matchers.append(m) for m in matcher]
 
 
-def get(name):
+def get(name: str) -> type[BaseMatcher] | None:
     """
-    Returns a matcher instance by class or alias name.
+    Returns a matcher class by class or alias name.
 
     Arguments:
         name (str): matcher class name or alias.
 
     Returns:
-        matcher: found matcher instance, otherwise ``None``.
+        matcher: found matcher class, otherwise ``None``.
     """
     for matcher in matchers:
         if matcher.__name__ == name or getattr(matcher, "name", None) == name:
             return matcher
+    return None
 
 
-def init(name, *args, **kwargs):
+def init(name: str, *args: Any, **kwargs: Any) -> BaseMatcher:
     """
     Initializes a matcher instance passing variadic arguments to
     its constructor. Acts as a delegator proxy.

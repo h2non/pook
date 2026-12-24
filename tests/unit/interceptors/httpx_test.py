@@ -92,7 +92,7 @@ def test_streaming(lib, url_404, response_method):
 
 def test_redirect_following(lib, url_404):
     urls = [url_404, f"{url_404}/redirected", f"{url_404}/redirected_again"]
-    for req, dest in zip_longest(urls, urls[1:], fillvalue=None):
+    for req, dest in zip_longest(urls, urls[1:], fillvalue=""):
         if not dest:
             pook.get(req).times(1).reply(200).body("found at last")
         else:

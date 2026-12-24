@@ -1,10 +1,15 @@
-try:
-    from collections.abc import Mapping, MutableMapping
-except ImportError:
-    from collections.abc import Mapping, MutableMapping
+from __future__ import annotations
+
+from collections.abc import Iterator, Mapping, MutableMapping
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from typing_extensions import Self
+
+    from ._types import Headers
 
 
-class HTTPHeaderDict(MutableMapping):
+class HTTPHeaderDict(MutableMapping[str, str]):
     """
     :param headers:
         An iterable of field-value pairs. Must not contain multiple field names
@@ -36,9 +41,10 @@ class HTTPHeaderDict(MutableMapping):
         > '7'
     """
 
-    def __init__(self, headers=None, **kwargs):
+    def __init__(self, headers: Headers | None = None, **kwargs: Any) -> None:
         super(HTTPHeaderDict, self).__init__()
-        self._container = {}
+        # Each value is the original name followed by one or more field values
+        self._container: dict[str, Any] = {}
         if headers is not None:
             if isinstance(headers, HTTPHeaderDict):
                 self._copy_from(headers)
@@ -47,21 +53,20 @@ class HTTPHeaderDict(MutableMapping):
         if kwargs:
             self.extend(kwargs)
 
-    def __setitem__(self, key, val):
+    def __setitem__(self, key: str, val: Any) -> None:
         self._container[key.lower()] = (key, val)
-        return self._container[key.lower()]
 
-    def __getitem__(self, key):
+    def __getitem__(self, key: str) -> str:
         val = self._container[key.lower()]
         return ", ".join([to_string_value(v) for v in val[1:]])
 
-    def __delitem__(self, key):
+    def __delitem__(self, key: str) -> None:
         del self._container[key.lower()]
 
-    def __contains__(self, key):
+    def __contains__(self, key: Any) -> bool:
         return key.lower() in self._container
 
-    def __eq__(self, other):
+    def __eq__(self, other: Any) -> bool:
         if not isinstance(other, Mapping) and not hasattr(other, "keys"):
             return False
         if not isinstance(other, type(self)):
@@ -70,20 +75,20 @@ class HTTPHeaderDict(MutableMapping):
             (k.lower(), v) for k, v in other.itermerged()
         )
 
-    def __ne__(self, other):
+    def __ne__(self, other: Any) -> bool:
         return not self.__eq__(other)
 
-    __marker = object()
+    __marker: Any = object()
 
-    def __len__(self):
+    def __len__(self) -> int:
         return len(self._container)
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[str]:
         # Only provide the originally cased names
         for vals in self._container.values():
             yield vals[0]
 
-    def pop(self, key, default=__marker):
+    def pop(self, key: str, default: Any = __marker) -> Any:
         """
         D.pop(k[,d]) -> v, remove specified key and return the
         corresponding value.
@@ -103,13 +108,13 @@ class HTTPHeaderDict(MutableMapping):
             del self[key]
             return value
 
-    def discard(self, key):
+    def discard(self, key: str) -> None:
         try:
             del self[key]
         except KeyError:
             pass
 
-    def add(self, key, val):
+    def add(self, key: str, val: Any) -> None:
         """
         Adds a (name, value) pair, doesn't overwrite the value if it already
         exists.
@@ -135,7 +140,7 @@ class HTTPHeaderDict(MutableMapping):
                 # Need to convert the tuple to list for further extension
                 self._container[key_lower] = [vals[0], vals[1], val]
 
-    def set(self, key, val):
+    def set(self, key: str, val: Any) -> None:
         """
         Sets a header field with the given value, removing
         previous values.
@@ -154,29 +159,30 @@ class HTTPHeaderDict(MutableMapping):
         if new_vals is not vals:
             self._container[key_lower] = [vals[0], vals[1], val]
 
-    def extend(self, mapping, **kwargs):
+    def extend(self, mapping: Headers, **kwargs: Any) -> None:
         """
         Generic import function for any type of header-like object.
         Adapted version of MutableMapping.update in order to insert items
         with self.add instead of self.__setitem__
         """
-        if isinstance(mapping, HTTPHeaderDict):
-            for key, val in mapping.iteritems():
+        source: Any = mapping
+        if isinstance(source, HTTPHeaderDict):
+            for key, val in source.iteritems():
                 self.add(key, val)
-        elif isinstance(mapping, Mapping):
-            for key in mapping:
-                self.add(key, mapping[key])
-        elif hasattr(mapping, "keys"):
-            for key in mapping.keys():
-                self.add(key, mapping[key])
+        elif isinstance(source, Mapping):
+            for key in source:
+                self.add(key, source[key])
+        elif hasattr(source, "keys"):
+            for key in source.keys():
+                self.add(key, source[key])
         else:
-            for key, value in mapping:
+            for key, value in source:
                 self.add(key, value)
 
         for key, value in kwargs.items():
             self.add(key, value)
 
-    def getlist(self, key):
+    def getlist(self, key: str) -> list[Any]:
         """
         Returns a list of all the values for the named field.
         Returns an empty list if the key doesn't exist.
@@ -196,10 +202,10 @@ class HTTPHeaderDict(MutableMapping):
     getallmatchingheaders = getlist
     iget = getlist
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return "%s(%s)" % (type(self).__name__, dict(self.itermerged()))
 
-    def _copy_from(self, other):
+    def _copy_from(self, other: HTTPHeaderDict) -> None:
         for key in other:
             val = other.getlist(key)
             if isinstance(val, list):
@@ -207,12 +213,12 @@ class HTTPHeaderDict(MutableMapping):
                 val = list(val)
             self._container[key.lower()] = [key] + val
 
-    def copy(self):
+    def copy(self) -> Self:
         clone = type(self)()
         clone._copy_from(self)
         return clone
 
-    def iteritems(self):
+    def iteritems(self) -> Iterator[tuple[str, Any]]:
         """
         Iterate over all header lines, including duplicate ones.
         """
@@ -221,7 +227,7 @@ class HTTPHeaderDict(MutableMapping):
             for val in vals[1:]:
                 yield vals[0], val
 
-    def itermerged(self):
+    def itermerged(self) -> Iterator[tuple[str, str]]:
         """
         Iterate over all headers, merging duplicate ones together.
         """
@@ -229,7 +235,7 @@ class HTTPHeaderDict(MutableMapping):
             val = self._container[key.lower()]
             yield val[0], ", ".join([to_string_value(v) for v in val[1:]])
 
-    def iterlines(self):
+    def iterlines(self) -> Iterator[tuple[str, str]]:
         """
         Iterate over the header lines of a response. Duplicate headers are merged,
         except for ``Set-Cookie``, which can't be: cookies can contain commas.
@@ -242,14 +248,16 @@ class HTTPHeaderDict(MutableMapping):
             else:
                 yield key, merged
 
-    def items(self):
+    def items(  # ty: ignore[incompatible-method-override]
+        self,
+    ) -> list[tuple[str, Any]]:
         return list(self.iteritems())
 
-    def to_dict(self):
+    def to_dict(self) -> dict[str, Any]:
         return {key: values for key, values in self.items()}
 
 
-def to_string_value(value):
+def to_string_value(value: Any) -> str:
     """
     Retrieve a string value for an arbitrary value.
 

@@ -27,6 +27,7 @@ Features
 -  Simulated raised error exceptions.
 -  Network delay simulation (only available for ``aiohttp`` and the async ``httpx`` and ``httpx2`` clients).
 -  Pluggable and hackable API.
+-  Ships type information for type checkers and editors.
 -  Customizable HTTP traffic mock interceptor engine.
 -  Supports third-party mocking engines, such as `mocket`_.
 -  Fits good for painless test doubles.

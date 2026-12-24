@@ -1,8 +1,18 @@
+from __future__ import annotations
+
 import functools
 from inspect import iscoroutinefunction
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Coroutine
+
+    from .engine import Engine
 
 
-def activate_async(fn, _engine):
+def activate_async(
+    fn: Callable[..., Any], _engine: Engine
+) -> Callable[..., Coroutine[Any, Any, Any]]:
     """
     Async version of activate decorator
 
@@ -15,7 +25,7 @@ def activate_async(fn, _engine):
     """
 
     @functools.wraps(fn)
-    async def wrapper(*args, **kw):
+    async def wrapper(*args: Any, **kw: Any) -> Any:
         _engine.activate()
         try:
             if iscoroutinefunction(fn):

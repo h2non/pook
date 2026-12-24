@@ -1,13 +1,17 @@
+from __future__ import annotations
+
 import re
+from collections.abc import Callable, Mapping, Sequence
 from inspect import isfunction, ismethod
+from typing import Any
 
 from .exceptions import PookInvalidArgument
 
-reply_response_re = re.compile("^(response|reply)_")
+reply_response_re: re.Pattern[str] = re.compile("^(response|reply)_")
 
 
-def _get_key(key_order):
-    def key(x):
+def _get_key(key_order: Sequence[str]) -> Callable[[str], int]:
+    def key(x: str) -> int:
         raw = reply_response_re.sub("", x)
         try:
             return key_order.index(raw)
@@ -17,7 +21,9 @@ def _get_key(key_order):
     return key
 
 
-def trigger_methods(instance, args, key_order=None):
+def trigger_methods(
+    instance: object, args: Mapping[str, Any], key_order: Sequence[str] | None = None
+) -> None:
     """
     Triggers specific class methods using a simple reflection
     mechanism based on the given input dictionary params.

@@ -134,14 +134,14 @@ class HTTPClientInterceptor(BaseInterceptor):
         else:
             self.patchers.append(patcher)
 
-    def activate(self):
+    def activate(self) -> None:
         """
         Activates the traffic interceptor.
         This method must be implemented by any interceptor.
         """
         [self._patch(path) for path in PATCHES]
 
-    def disable(self):
+    def disable(self) -> None:
         """
         Disables the traffic interceptor.
         This method must be implemented by any interceptor.

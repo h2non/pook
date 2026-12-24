@@ -36,12 +36,12 @@ class HttpxInterceptorBase(BaseInterceptor):
         else:
             self.patchers.append(patcher)
 
-    def activate(self):
+    def activate(self) -> None:
         sync_path, async_path = self.patch_paths
         self._patch(sync_path, self.sync_transport_cls)
         self._patch(async_path, self.async_transport_cls)
 
-    def disable(self):
+    def disable(self) -> None:
         [patch.stop() for patch in self.patchers]
 
 

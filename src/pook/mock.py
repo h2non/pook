@@ -1,6 +1,8 @@
+from __future__ import annotations
+
 import functools
 from inspect import isfunction, ismethod
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, overload
 
 from furl import furl
 
@@ -12,10 +14,32 @@ from .request import Request
 from .response import Response
 
 if TYPE_CHECKING:
+    from collections.abc import Callable, Iterable
+    from types import TracebackType
+    from typing import TypeVar
+
+    from typing_extensions import Self, Unpack
+
+    from ._types import (
+        BodyExpectation,
+        ExceptionOrType,
+        ExceptionType,
+        FilePath,
+        Matcher,
+        MockCallback,
+        MockFilter,
+        MockMapper,
+        MockOptions,
+        ReplyOptions,
+        SimulatedError,
+        StrOrRegex,
+    )
     from .engine import Engine
 
+    F = TypeVar("F", bound=Callable[..., Any])
 
-def _append_funcs(target, items):
+
+def _append_funcs(target: list[Any], items: Iterable[Any]) -> None:
     """
     Helper function to append functions into a given list.
 
@@ -26,7 +50,7 @@ def _append_funcs(target, items):
     [target.append(item) for item in items if isfunction(item) or ismethod(item)]
 
 
-def _trigger_request(instance, request):
+def _trigger_request(instance: Mock, request: Request) -> None:
     """
     Triggers request mock definition methods dynamically based on input
     keyword arguments passed to `pook.Mock` constructor.
@@ -139,13 +163,18 @@ class Mock:
         "xml",
     )
 
-    def __init__(self, request=None, response=None, **kw):
+    def __init__(
+        self,
+        request: Request | None = None,
+        response: Response | None = None,
+        **kw: Unpack[MockOptions],
+    ) -> None:
         # Stores the number of times the mock should live
         self._times = 1
         # Stores the number of times the mock has been matched
         self._matches = 0
         # Stores the simulated error exception
-        self._error = None
+        self._error: ExceptionOrType | None = None
         # Stores the optional network delay in milliseconds
         self._delay = 0
         # Stores the mock persistance mode. `True` means it will live forever
@@ -153,20 +182,20 @@ class Mock:
         # Engine the mock belongs to, set by the engine when the mock is registered
         self._engine: Engine | None = None
         # Store request-response mock matched calls
-        self._calls = []
+        self._calls: list[Request] = []
         # Stores the input request instance
         self._request = request or Request()
         # Stores the response mock instance
         self._response = response or Response()
         # Stores the mock matcher engine used for outgoing traffic matching
-        self.matchers = MatcherEngine()
+        self.matchers: MatcherEngine = MatcherEngine()
         # Stores filters used to filter outgoing HTTP requests.
-        self.filters = []
+        self.filters: list[MockFilter] = []
         # Stores HTTP request mappers used by the mock.
-        self.mappers = []
+        self.mappers: list[MockMapper] = []
         # Stores callback functions that will be triggered if the mock
         # matches outgoing traffic.
-        self.callbacks = []
+        self.callbacks: list[MockCallback] = []
 
         # Triggers instance methods based on argument names
         trigger_methods(self, kw, self._KEY_ORDER)
@@ -175,7 +204,7 @@ class Mock:
         if request:
             _trigger_request(self, request)
 
-    def url(self, url):
+    def url(self, url: StrOrRegex) -> Self:
         """
         Defines the mock URL to match.
         It can be a full URL with path and query params.
@@ -192,7 +221,7 @@ class Mock:
         self.add_matcher(matcher("URLMatcher", url))
         return self
 
-    def method(self, method):
+    def method(self, method: StrOrRegex) -> Self:
         """
         Defines the HTTP method to match.
         Use ``*`` to match any method.
@@ -207,7 +236,7 @@ class Mock:
         self.add_matcher(matcher("MethodMatcher", method))
         return self
 
-    def path(self, path):
+    def path(self, path: StrOrRegex) -> Self:
         """
         Defines a URL path to match.
 
@@ -225,7 +254,7 @@ class Mock:
         self.add_matcher(matcher("PathMatcher", path))
         return self
 
-    def header(self, name, value):
+    def header(self, name: str, value: Any) -> Self:
         """
         Defines a URL path to match.
 
@@ -242,7 +271,7 @@ class Mock:
         self.add_matcher(matcher("HeadersMatcher", headers))
         return self
 
-    def headers(self, headers=None, **kw):
+    def headers(self, headers: dict[str, Any] | None = None, **kw: Any) -> Self:
         """
         Defines a dictionary of arguments.
 
@@ -256,11 +285,11 @@ class Mock:
             self: current Mock instance.
         """
         headers = kw if kw else headers
-        self._request.headers = headers
+        self._request.headers = headers or {}
         self.add_matcher(matcher("HeadersMatcher", headers))
         return self
 
-    def header_present(self, *names):
+    def header_present(self, *names: str) -> Self:
         """
         Defines a new header matcher expectation that must be present in the
         outgoing request in order to be satisfied, no matter what value it
@@ -281,7 +310,7 @@ class Mock:
         """
         return self.headers_present(names)
 
-    def headers_present(self, headers):
+    def headers_present(self, headers: list[str] | tuple[str, ...]) -> Self:
         """
         Defines a list of headers that must be present in the
         outgoing request in order to satisfy the matcher, no matter what value
@@ -307,7 +336,7 @@ class Mock:
             self.add_matcher(matcher("HeaderExistsMatcher", header))
         return self
 
-    def type(self, value):
+    def type(self, value: StrOrRegex) -> Self:
         """
         Defines the request ``Content-Type`` header to match.
 
@@ -331,7 +360,7 @@ class Mock:
         self.content(value)
         return self
 
-    def content(self, value):
+    def content(self, value: StrOrRegex) -> Self:
         """
         Defines the ``Content-Type`` outgoing header value to match.
 
@@ -357,7 +386,7 @@ class Mock:
         self.add_matcher(matcher("HeadersMatcher", header))
         return self
 
-    def param(self, name, value):
+    def param(self, name: str, value: Any) -> Self:
         """
         Defines an URL param key and value to match.
 
@@ -371,7 +400,7 @@ class Mock:
         self.params({name: value})
         return self
 
-    def param_exists(self, name, allow_empty=False):
+    def param_exists(self, name: str, allow_empty: bool = False) -> Self:
         """
         Checks if a given URL param name is present in the URL.
 
@@ -385,7 +414,7 @@ class Mock:
         self.add_matcher(matcher("QueryParameterExistsMatcher", name, allow_empty))
         return self
 
-    def params(self, params):
+    def params(self, params: str | dict[str, Any]) -> Self:
         """
         Defines a set of URL query params to match.
 
@@ -409,7 +438,7 @@ class Mock:
         self.add_matcher(matcher("QueryMatcher", params))
         return self
 
-    def body(self, body):
+    def body(self, body: BodyExpectation) -> Self:
         """
         Defines the body data to match.
 
@@ -421,14 +450,14 @@ class Mock:
         Returns:
             self: current Mock instance.
         """
-        if hasattr(body, "encode"):
+        if isinstance(body, str):
             body = body.encode("utf-8", "backslashreplace")
 
         self._request.body = body
         self.add_matcher(matcher("BodyMatcher", body))
         return self
 
-    def json(self, json, *, subset=False):
+    def json(self, json: Any, *, subset: bool = False) -> Self:
         """
         Defines the JSON body to match.
 
@@ -449,7 +478,7 @@ class Mock:
         self.add_matcher(matcher("JSONMatcher", json, subset=subset))
         return self
 
-    def jsonschema(self, schema):
+    def jsonschema(self, schema: str | dict[str, Any]) -> Self:
         """
         Defines a JSONSchema representation to be used for body matching.
 
@@ -462,7 +491,7 @@ class Mock:
         self.add_matcher(matcher("JSONSchemaMatcher", schema))
         return self
 
-    def xml(self, xml):
+    def xml(self, xml: BodyExpectation) -> Self:
         """
         Defines a XML body value to match.
 
@@ -476,7 +505,7 @@ class Mock:
         self.add_matcher(matcher("XMLMatcher", xml))
         return self
 
-    def file(self, path):
+    def file(self, path: FilePath) -> Self:
         """
         Reads the body to match from a disk file.
 
@@ -489,7 +518,7 @@ class Mock:
         with open(path, "rb") as f:
             return self.body(f.read())
 
-    def add_matcher(self, matcher):
+    def add_matcher(self, matcher: Matcher) -> Self:
         """
         Adds one or multiple custom matchers instances.
 
@@ -510,7 +539,7 @@ class Mock:
         self.matchers.add(matcher)
         return self
 
-    def use(self, *matchers):
+    def use(self, *matchers: Matcher) -> Self:
         """
         Adds one or multiple custom matchers instances.
 
@@ -531,7 +560,7 @@ class Mock:
         [self.add_matcher(matcher) for matcher in matchers]
         return self
 
-    def times(self, times=1):
+    def times(self, times: int = 1) -> Self:
         """
         Defines the TTL limit for the current mock.
 
@@ -547,7 +576,7 @@ class Mock:
         self._times = times
         return self
 
-    def persist(self, status=None):
+    def persist(self, status: bool | None = None) -> Self:
         """
         Enables persistent mode for the current mock.
 
@@ -557,7 +586,7 @@ class Mock:
         self._persist = status if isinstance(status, bool) else True
         return self
 
-    def filter(self, *filters):
+    def filter(self, *filters: MockFilter) -> Self:
         """
         Registers one o multiple request filters used during the matching
         phase.
@@ -571,7 +600,7 @@ class Mock:
         _append_funcs(self.filters, filters)
         return self
 
-    def map(self, *mappers):
+    def map(self, *mappers: MockMapper) -> Self:
         """
         Registers one o multiple request mappers used during the mapping
         phase.
@@ -585,7 +614,7 @@ class Mock:
         _append_funcs(self.mappers, mappers)
         return self
 
-    def callback(self, *callbacks):
+    def callback(self, *callbacks: MockCallback) -> Self:
         """
         Registers one or multiple callback that will be called every time the
         current mock matches an outgoing HTTP request.
@@ -599,7 +628,7 @@ class Mock:
         _append_funcs(self.callbacks, callbacks)
         return self
 
-    def delay(self, delay=1000):
+    def delay(self, delay: int = 1000) -> Self:
         """
         Delay network response with certain milliseconds.
         Only supported by ``aiohttp`` and the async ``httpx`` and ``httpx2`` clients.
@@ -613,7 +642,7 @@ class Mock:
         self._delay = int(delay)
         return self
 
-    def error(self, error):
+    def error(self, error: SimulatedError) -> Self:
         """
         Defines a simulated exception error that will be raised.
 
@@ -626,7 +655,12 @@ class Mock:
         self._error = RuntimeError(error) if isinstance(error, str) else error
         return self
 
-    def reply(self, status=200, new_response=False, **kw):
+    def reply(
+        self,
+        status: int = 200,
+        new_response: bool = False,
+        **kw: Unpack[ReplyOptions],
+    ) -> Response:
         """
         Defines the mock response.
 
@@ -649,7 +683,7 @@ class Mock:
         # Return response
         return res
 
-    def status(self, code=200):
+    def status(self, code: int = 200) -> Response:
         """
         Defines the response status code.
         Equivalent to ``self.reply(code)``.
@@ -662,7 +696,7 @@ class Mock:
         """
         return self.reply(status=code)
 
-    def response(self, status=200, **kw):
+    def response(self, status: int = 200, **kw: Unpack[ReplyOptions]) -> Response:
         """
         Defines the mock response. Alias to ``.reply()``
 
@@ -676,7 +710,7 @@ class Mock:
         """
         return self.reply(status=status, **kw)
 
-    def isdone(self):
+    def isdone(self) -> bool:
         """
         Returns ``True`` if the mock has been matched by outgoing HTTP traffic.
 
@@ -685,7 +719,7 @@ class Mock:
         """
         return (self._persist and self._matches > 0) or self._times <= 0
 
-    def ismatched(self):
+    def ismatched(self) -> bool:
         """
         Returns ``True`` if the mock has been matched at least once time.
 
@@ -695,7 +729,7 @@ class Mock:
         return self._matches > 0
 
     @property
-    def done(self):
+    def done(self) -> bool:
         """
         Attribute accessor that would be ``True`` if the current mock
         is done, and therefore have been matched multiple times.
@@ -706,7 +740,7 @@ class Mock:
         return self.isdone()
 
     @property
-    def matched(self):
+    def matched(self) -> bool:
         """
         Accessor property that would be ``True`` if the current mock
         have been matched at least once.
@@ -719,7 +753,7 @@ class Mock:
         return self._matches > 0
 
     @property
-    def total_matches(self):
+    def total_matches(self) -> int:
         """
         Accessor property to retrieve the total number of times that the
         current mock has been matched.
@@ -730,17 +764,17 @@ class Mock:
         return self._matches
 
     @property
-    def matches(self):
+    def matches(self) -> list[Request]:
         """
         Accessor to retrieve the mock match calls registry.
 
         Returns:
-            list[MockCall]
+            list[pook.Request]
         """
         return self._calls
 
     @property
-    def calls(self):
+    def calls(self) -> int:
         """
         Accessor to retrieve the amount of mock matched calls.
 
@@ -749,7 +783,7 @@ class Mock:
         """
         return len(self.matches)
 
-    def match(self, request):
+    def match(self, request: Request) -> tuple[bool, list[str]]:
         """
         Matches an outgoing HTTP request against the current mock matchers.
 
@@ -762,9 +796,9 @@ class Mock:
             Exception: if the mock has an exception defined.
 
         Returns:
-            tuple(bool, list[Exception]): ``True`` if the mock matches
+            tuple(bool, list[str]): ``True`` if the mock matches
                 the outgoing HTTP request, otherwise ``False``. Also returns
-                an optional list of error exceptions.
+                a list of error messages.
         """
         # Trigger mock filters
         for test in self.filters:
@@ -805,7 +839,7 @@ class Mock:
 
         return True, []
 
-    def _registered_engine(self):
+    def _registered_engine(self) -> Engine:
         """
         Returns the engine the mock is registered with.
 
@@ -820,7 +854,11 @@ class Mock:
             )
         return self._engine
 
-    def __call__(self, fn):
+    @overload
+    def __call__(self, fn: Response | Mock) -> Mock: ...
+    @overload
+    def __call__(self, fn: F) -> F: ...
+    def __call__(self, fn: Any) -> Any:
         """
         Overload Mock instance as callable object in order to be used
         as decorator definition syntax.
@@ -847,7 +885,7 @@ class Mock:
         engine.remove_mock(self)
 
         @functools.wraps(fn)
-        def decorator(*args, **kw):
+        def decorator(*args: Any, **kw: Any) -> Any:
             # Re-register mock on decorator call
             engine.add_mock(self)
 
@@ -872,7 +910,7 @@ class Mock:
 
         return decorator
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         """
         Returns an human friendly readable instance data representation.
 
@@ -897,7 +935,7 @@ class Mock:
 
         return type(self).__name__ + args
 
-    def __enter__(self):
+    def __enter__(self) -> Self:
         """
         Implements context manager enter interface.
         """
@@ -914,7 +952,12 @@ class Mock:
 
         return self
 
-    def __exit__(self, etype, value, traceback):
+    def __exit__(
+        self,
+        etype: ExceptionType | None,
+        value: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None:
         """
         Implements context manager exit interface.
         """
@@ -926,5 +969,5 @@ class Mock:
             self._disable_engine = False
             self._registered_engine().disable()
 
-        if etype is not None:
+        if value is not None:
             raise value

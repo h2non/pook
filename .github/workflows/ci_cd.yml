@@ -34,6 +34,28 @@ jobs:
       - name: Lint
         run: hatch run lint
 
+  typing:
+    name: type check a project using pook
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+          cache: 'pip'
+
+      - name: Install hatch
+        run: pipx install hatch
+
+      - name: Type check
+        run: hatch run typing:check
+
   docs:
     name: build docs
     runs-on: ubuntu-latest

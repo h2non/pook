@@ -1,10 +1,18 @@
+from __future__ import annotations
+
 import json as _json
-from urllib.parse import parse_qs, urlparse, urlunparse
+from typing import TYPE_CHECKING, Any
+from urllib.parse import ParseResult, parse_qs, urlparse, urlunparse
 
 from .headers import HTTPHeaderDict
 from .helpers import trigger_methods
 from .matchers.url import protoregex
-from .regex import isregex
+from .regex import Pattern, isregex
+
+if TYPE_CHECKING:
+    from typing_extensions import Self, Unpack
+
+    from ._types import BodyExpectation, Headers, RequestOptions, StrOrRegex
 
 
 class Request:
@@ -23,15 +31,17 @@ class Request:
     """
 
     # Store keys
-    keys = ("method", "headers", "body", "url", "query", "xml", "json")
+    keys: tuple[str, ...] = ("method", "headers", "body", "url", "query", "xml", "json")
     """
     :meta private:
     """
 
-    def __init__(self, method="GET", **kw):
-        self._url = None
-        self._body = None
-        self._query = None
+    def __init__(
+        self, method: StrOrRegex = "GET", **kw: Unpack[RequestOptions]
+    ) -> None:
+        self._url: ParseResult | StrOrRegex | None = None
+        self._body: Any = None
+        self._query: dict[str, list[str]] | None = None
         self._method = method
         self._extra = kw.get("extra")
         self._headers = HTTPHeaderDict()
@@ -39,41 +49,41 @@ class Request:
         trigger_methods(self, kw, self.keys)
 
     @property
-    def method(self):
+    def method(self) -> str | Any:
         """HTTP method to match. Defaults to ``GET``."""
         return self._method
 
     @method.setter
-    def method(self, method):
+    def method(self, method: StrOrRegex) -> None:
         self._method = method
 
     @property
-    def headers(self):
+    def headers(self) -> HTTPHeaderDict:
         """HTTP headers to match."""
         return self._headers
 
     @headers.setter
-    def headers(self, headers):
+    def headers(self, headers: Headers) -> None:
         self._headers.extend(headers)
 
     @property
-    def extra(self):
+    def extra(self) -> dict[Any, Any] | None:
         return self._extra
 
     @extra.setter
-    def extra(self, extra):
+    def extra(self, extra: dict[Any, Any]) -> None:
         if not isinstance(extra, dict):
             raise TypeError("extra must be a dictionary")
         self._extra = extra
 
     @property
-    def url(self):
+    def url(self) -> ParseResult | Any:
         """URL request to intercept and match."""
         return self._url
 
     @url.setter
-    def url(self, url):
-        if isregex(url):
+    def url(self, url: StrOrRegex) -> None:
+        if isinstance(url, Pattern) or isregex(url):
             self._url = url
         else:
             if not protoregex.match(url):
@@ -87,54 +97,54 @@ class Request:
             )
 
     @property
-    def rawurl(self):
+    def rawurl(self) -> str | Any:
         if isregex(self._url):
             return self._url
         return urlunparse(self._url)  # ty: ignore[no-matching-overload]
 
     @property
-    def query(self):
+    def query(self) -> dict[str, list[str]] | None:
         """URL query params to match. Complementary to URL defined query params."""
         return self._query
 
     @query.setter
-    def query(self, params):
+    def query(self, params: str) -> None:
         self._query = parse_qs(params)
 
     @property
-    def body(self):
+    def body(self) -> bytes | Any:
         """request body payload to match."""
         return self._body
 
     @body.setter
-    def body(self, body):
+    def body(self, body: Any) -> None:
         if hasattr(body, "encode"):
             body = body.encode("utf-8", "backslashreplace")
 
         self._body = body
 
     @property
-    def json(self):
+    def json(self) -> Any:
         """JSON payload body structure to match."""
         return _json.loads(self.body.decode("utf-8"))
 
     @json.setter
-    def json(self, data):
+    def json(self, data: Any) -> None:
         if isinstance(data, str):
             self.body = data
         else:
             self.body = _json.dumps(data)
 
     @property
-    def xml(self):
+    def xml(self) -> str:
         """XML payload data structure to match."""
         return self.body.decode("utf-8")
 
     @xml.setter
-    def xml(self, data):
+    def xml(self, data: BodyExpectation) -> None:
         self.body = data
 
-    def copy(self):
+    def copy(self) -> Self:
         """
         Copies the current Request object instance for side-effects purposes.
 
@@ -146,7 +156,7 @@ class Request:
         req._headers = self.headers.copy()
         return req
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         """
         Returns an human friendly readable instance data representation.
 

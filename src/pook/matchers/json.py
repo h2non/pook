@@ -1,10 +1,16 @@
+from __future__ import annotations
+
 import json
+from typing import TYPE_CHECKING, Any
 
 from ..assertion import equal
 from .base import BaseMatcher
 
+if TYPE_CHECKING:
+    from ..request import Request
 
-def _select_fields(expected, actual):
+
+def _select_fields(expected: Any, actual: Any) -> Any:
     """Keep only requested object fields, leaving other JSON values intact."""
     if isinstance(expected, dict) and isinstance(actual, dict):
         return {
@@ -35,17 +41,17 @@ class JSONMatcher(BaseMatcher):
     Use ``BodyMatcher`` to strictly match the exact textual structure.
     """
 
-    def __init__(self, data, *, subset=False):
+    def __init__(self, data: Any, *, subset: bool = False) -> None:
         if subset and not isinstance(data, str):
             data = json.dumps(data)
         BaseMatcher.__init__(self, data)
-        self.subset = subset
+        self.subset: bool = subset
 
         if isinstance(data, str):
             self.expectation = json.loads(data)
 
     @BaseMatcher.matcher
-    def match(self, req):
+    def match(self, req: Request) -> bool:
         x = json.dumps(self.expectation, sort_keys=True, indent=4)
         actual = req.json
         if self.subset:

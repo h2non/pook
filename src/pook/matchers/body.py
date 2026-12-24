@@ -1,4 +1,11 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 from .base import BaseMatcher
+
+if TYPE_CHECKING:
+    from ..request import Request
 
 
 class BodyMatcher(BaseMatcher):
@@ -8,5 +15,5 @@ class BodyMatcher(BaseMatcher):
     """
 
     @BaseMatcher.matcher
-    def match(self, req):
+    def match(self, req: Request) -> bool:
         return self.compare(self.expectation, req.body)

@@ -27,6 +27,7 @@ classifiers = [
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
     "Programming Language :: Python :: 3.15",
+    "Typing :: Typed",
     "Topic :: Software Development",
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
@@ -86,6 +87,25 @@ test = "pytest {args}"
 lint-install = "pre-commit install"
 lint = "pre-commit run --all-files"
 types = "ty check {args}"
+
+# Checks tests/unit/typing_test.py the way a project that depends on pook would:
+# against the built package, with the type checkers its users run.
+[tool.hatch.envs.typing]
+template = "typing"
+python = "3.14"
+dev-mode = false
+dependencies = [
+    "mypy==2.5.0",
+    "pyright==1.1.414",
+]
+
+[tool.hatch.envs.typing.scripts]
+check = [
+    # Hatch only installs the package once, so reinstall it to pick up changes
+    "pip install --quiet --force-reinstall --no-deps .",
+    "mypy --strict tests/unit/typing_test.py",
+    "pyright --warnings tests/unit/typing_test.py",
+]
 
 [tool.hatch.envs.docs]
 extra-dependencies = [

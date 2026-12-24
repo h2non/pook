@@ -1,9 +1,12 @@
+from __future__ import annotations
+
 import re
+from typing import Any
 
 Pattern = re.Pattern
 
 
-def isregex_expr(expr):
+def isregex_expr(expr: Any) -> bool:
     """
     Returns ``True`` is the given expression value is a regular expression
     like string with prefix ``re/`` and suffix ``/``, otherwise ``False``.
@@ -20,7 +23,7 @@ def isregex_expr(expr):
     return all([len(expr) > 3, expr.startswith("re/"), expr.endswith("/")])
 
 
-def isregex(value):
+def isregex(value: Any) -> bool:
     """
     Returns ``True`` if the input argument object is a native
     regular expression object, otherwise ``False``.
@@ -36,7 +39,7 @@ def isregex(value):
     return any((isregex_expr(value), isinstance(value, Pattern)))
 
 
-def strip_regex(expr):
+def strip_regex(expr: Any) -> Any:
     """
     Strips regular expression notation syntax characters from the given
     string expression.

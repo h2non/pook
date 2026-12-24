@@ -1,8 +1,17 @@
+from __future__ import annotations
+
 import json
+from typing import TYPE_CHECKING, Any
 
 from .constants import TYPES
 from .headers import HTTPHeaderDict
 from .helpers import trigger_methods
+
+if TYPE_CHECKING:
+    from typing_extensions import Self, Unpack
+
+    from ._types import FilePath, Headers, ResponseBody, ResponseOptions
+    from .mock import Mock
 
 
 class Response:
@@ -35,16 +44,16 @@ class Response:
         "xml",
     )
 
-    def __init__(self, **kw):
+    def __init__(self, **kw: Unpack[ResponseOptions]) -> None:
         self._status = 200
-        self._mock = None
-        self._body = None
+        self._mock: Mock | None = None
+        self._body: Any = None
         self._headers = HTTPHeaderDict()
 
         # Trigger response method based on input arguments
         trigger_methods(self, kw, self._KEY_ORDER)
 
-    def status(self, code=200):
+    def status(self, code: int = 200) -> Self:
         """
         Defines the response status code.
 
@@ -57,7 +66,7 @@ class Response:
         self._status = int(code)
         return self
 
-    def header(self, key, value):
+    def header(self, key: str, value: Any) -> Self:
         """
         Defines a new response header.
         Alias to ``Response.header()``.
@@ -76,7 +85,7 @@ class Response:
         self._headers.extend(headers)
         return self
 
-    def headers(self, headers):
+    def headers(self, headers: Headers) -> Self:
         """
         Defines a new response header.
         Alias to ``Response.header()``.
@@ -91,7 +100,7 @@ class Response:
         self._headers.extend(headers)
         return self
 
-    def set(self, header, value):
+    def set(self, header: str, value: Any) -> Self:
         """
         Defines a new response header.
         Alias to ``Response.header()``.
@@ -106,7 +115,7 @@ class Response:
         self._headers[header] = value
         return self
 
-    def type(self, name):
+    def type(self, name: str) -> Self:
         """
         Defines the response ``Content-Type`` header.
         Alias to ``Response.content(mime)``.
@@ -130,7 +139,7 @@ class Response:
         """
         return self.content(name)
 
-    def content(self, name):
+    def content(self, name: str) -> Self:
         """
         Defines the response ``Content-Type`` header.
 
@@ -154,7 +163,7 @@ class Response:
         self._headers["Content-Type"] = TYPES.get(name, name)
         return self
 
-    def body(self, body, *, chunked=False):
+    def body(self, body: ResponseBody, *, chunked: bool = False) -> Self:
         """
         Defines response body data.
 
@@ -165,12 +174,15 @@ class Response:
         Returns:
             self: ``pook.Response`` current instance.
         """
-        if hasattr(body, "encode"):
+        if isinstance(body, str):
             body = body.encode("utf-8", "backslashreplace")
         elif isinstance(body, list):
-            for i, chunk in enumerate(body):
-                if hasattr(chunk, "encode"):
-                    body[i] = chunk.encode("utf-8", "backslashreplace")
+            body = [
+                chunk.encode("utf-8", "backslashreplace")
+                if isinstance(chunk, str)
+                else chunk
+                for chunk in body
+            ]
 
         self._body = body
 
@@ -178,7 +190,7 @@ class Response:
             self.header("Transfer-Encoding", "chunked")
         return self
 
-    def json(self, data):
+    def json(self, data: Any) -> Self:
         """
         Defines the mock response JSON body.
 
@@ -194,7 +206,7 @@ class Response:
 
         return self.body(data)
 
-    def xml(self, xml):
+    def xml(self, xml: str | bytes) -> Self:
         """
         Defines the mock response XML body.
 
@@ -208,7 +220,7 @@ class Response:
         """
         return self.body(xml)
 
-    def file(self, path):
+    def file(self, path: FilePath) -> Self:
         """
         Defines the response body from file contents.
 
@@ -222,17 +234,17 @@ class Response:
             return self.body(f.read())
 
     @property
-    def mock(self):
+    def mock(self) -> Mock | Any:
         """
         Reference to mock instance.
         """
         return self._mock
 
     @mock.setter
-    def mock(self, mock):
+    def mock(self, mock: Mock) -> None:
         self._mock = mock
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         """
         Returns an human friendly readable instance data representation.
 

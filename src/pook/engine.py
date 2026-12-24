@@ -1,10 +1,29 @@
+from __future__ import annotations
+
 from functools import partial
 from inspect import isfunction
+from typing import TYPE_CHECKING, Any, Literal, NoReturn
 
 from .exceptions import PookNoMatches
 from .mock import Mock
 from .mock_engine import MockEngine
 from .regex import isregex
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from typing_extensions import Unpack
+
+    from ._types import (
+        CustomMockEngine,
+        EngineFilter,
+        EngineMapper,
+        EngineMockOptions,
+        NetworkFilter,
+        StrOrRegex,
+    )
+    from .interceptors import BaseInterceptor
+    from .request import Request
 
 
 class Engine:
@@ -30,28 +49,28 @@ class Engine:
             networking mode filters.
     """
 
-    def __init__(self, network=False):
+    def __init__(self, network: bool = False) -> None:
         # Enables/Disables debug mode.
-        self.debug = True
+        self.debug: bool = True
         # Store the engine enable/disable status
-        self.active = False
+        self.active: bool = False
         # Enables/Disables real networking
-        self.networking = network
+        self.networking: bool = network
         # Stores mocks
-        self.mocks = []
+        self.mocks: list[Mock] = []
         # Store engine-level global filters
-        self.filters = []
+        self.filters: list[EngineFilter] = []
         # Store engine-level global mappers
-        self.mappers = []
+        self.mappers: list[EngineMapper] = []
         # Store unmatched requests.
-        self.unmatched_reqs = []
+        self.unmatched_reqs: list[Request] = []
         # Store network filters used to determine when a request
         # should be filtered or not.
-        self.network_filters = []
+        self.network_filters: list[NetworkFilter] = []
         # Built-in mock engine to be used
-        self.mock_engine = MockEngine(self)
+        self.mock_engine: MockEngine | Any = MockEngine(self)
 
-    def set_mock_engine(self, engine):
+    def set_mock_engine(self, engine: Callable[[Engine], CustomMockEngine]) -> None:
         """
         Sets a custom mock engine, replacing the built-in one.
 
@@ -63,7 +82,7 @@ class Engine:
         Arguments:
             engine (pook.MockEngine): custom mock engine to use.
         """
-        if not engine:
+        if not engine:  # ty: ignore[truthiness-test-of-callable]
             raise TypeError("engine must be a valid object")
 
         # Instantiate mock engine
@@ -83,7 +102,7 @@ class Engine:
         if self.active:
             self.mock_engine.activate()
 
-    def enable_network(self, *hostnames):
+    def enable_network(self, *hostnames: StrOrRegex) -> None:
         """
         Enables real networking mode, optionally passing one or multiple
         hostnames that would be used as filter.
@@ -96,7 +115,7 @@ class Engine:
                 against them. hostname value can be a regular expression.
         """
 
-        def hostname_filter(hostname, req):
+        def hostname_filter(hostname: Any, req: Request) -> object:
             if isregex(hostname):
                 return hostname.match(req.url.hostname)
             return req.url.hostname == hostname
@@ -106,13 +125,13 @@ class Engine:
 
         self.networking = True
 
-    def disable_network(self):
+    def disable_network(self) -> None:
         """
         Disables real networking mode.
         """
         self.networking = False
 
-    def use_network_filter(self, *fn):
+    def use_network_filter(self, *fn: NetworkFilter) -> None:
         """
         Adds network filters to determine if certain outgoing unmatched
         HTTP traffic can stablish real network connections.
@@ -122,14 +141,16 @@ class Engine:
         """
         self.network_filters.extend(fn)
 
-    def flush_network_filters(self):
+    def flush_network_filters(self) -> None:
         """
         Flushes registered real networking filters in the current
         mock engine.
         """
         self.network_filters = []
 
-    def mock(self, url=None, **kw):
+    def mock(
+        self, url: StrOrRegex | None = None, **kw: Unpack[EngineMockOptions]
+    ) -> Mock:
         """
         Creates and registers a new HTTP mock in the current engine.
 
@@ -148,14 +169,14 @@ class Engine:
             self.activate()
 
         # Create the new HTTP mock expectation
-        mock = Mock(url=url, **kw)
+        mock = Mock(url=url, **kw)  # ty: ignore[invalid-argument-type]
         # Register the mock in the current engine
         self.add_mock(mock)
 
         # Return it for consumer satisfaction
         return mock
 
-    def add_mock(self, mock):
+    def add_mock(self, mock: Mock) -> None:
         """
         Adds a new mock instance to the current engine.
 
@@ -166,7 +187,7 @@ class Engine:
         mock._engine = self
         self.mocks.append(mock)
 
-    def remove_mock(self, mock):
+    def remove_mock(self, mock: Mock) -> None:
         """
         Removes a specific mock instance by object reference.
 
@@ -175,13 +196,13 @@ class Engine:
         """
         self.mocks = [m for m in self.mocks if m is not mock]
 
-    def flush_mocks(self):
+    def flush_mocks(self) -> None:
         """
         Flushes the current mocks.
         """
         self.mocks = []
 
-    def _engine_proxy(self, method, *args, **kw):
+    def _engine_proxy(self, method: str, *args: Any, **kw: Any) -> Any:
         engine_method = getattr(self.mock_engine, method, None)
 
         if not engine_method:
@@ -191,7 +212,9 @@ class Engine:
 
         return engine_method(*args, **kw)
 
-    def add_interceptor(self, *interceptors):
+    def add_interceptor(
+        self, *interceptors: Callable[[Engine], BaseInterceptor]
+    ) -> None:
         """
         Adds one or multiple HTTP traffic interceptors to the current
         mocking engine.
@@ -207,7 +230,7 @@ class Engine:
         """
         self._engine_proxy("add_interceptor", *interceptors)
 
-    def flush_interceptors(self):
+    def flush_interceptors(self) -> None:
         """
         Flushes registered interceptors in the current mocking engine.
 
@@ -218,7 +241,7 @@ class Engine:
         """
         self._engine_proxy("flush_interceptors")
 
-    def remove_interceptor(self, name):
+    def remove_interceptor(self, name: str) -> bool:
         """
         Removes a specific interceptor by name.
 
@@ -233,7 +256,7 @@ class Engine:
         """
         return self._engine_proxy("remove_interceptor", name)
 
-    def activate(self):
+    def activate(self) -> None:
         """
         Activates the registered interceptors in the mocking engine.
 
@@ -249,7 +272,7 @@ class Engine:
         # Enable engine state
         self.active = True
 
-    def disable(self):
+    def disable(self) -> None:
         """
         Disables interceptors and stops intercepting any outgoing HTTP traffic.
         """
@@ -259,16 +282,16 @@ class Engine:
         # Disable current mock engine
         self.mock_engine.disable()
         # Disable engine state
-        self.active = False
+        self.active: bool = False
 
-    def reset(self):
+    def reset(self) -> None:
         """
         Resets and flushes engine state and mocks to defaults.
         """
         # Reset engine
         Engine.__init__(self, network=self.networking)
 
-    def unmatched_requests(self):
+    def unmatched_requests(self) -> list[Request]:
         """
         Returns a ``tuple`` of unmatched requests.
 
@@ -280,7 +303,7 @@ class Engine:
         """
         return [mock for mock in self.unmatched_reqs]
 
-    def unmatched(self):
+    def unmatched(self) -> int:
         """
         Returns the total number of unmatched requests intercepted by pook.
 
@@ -292,7 +315,7 @@ class Engine:
         """
         return len(self.unmatched_requests())
 
-    def isunmatched(self):
+    def isunmatched(self) -> bool:
         """
         Returns ``True`` if there are unmatched requests. Otherwise ``False``.
 
@@ -304,7 +327,7 @@ class Engine:
         """
         return self.unmatched() > 0
 
-    def pending(self):
+    def pending(self) -> int:
         """
         Returns the number of pending mocks to be matched.
 
@@ -313,7 +336,7 @@ class Engine:
         """
         return len(self.pending_mocks())
 
-    def pending_mocks(self):
+    def pending_mocks(self) -> list[Mock]:
         """
         Returns a ``tuple`` of pending mocks to be matched.
 
@@ -322,7 +345,7 @@ class Engine:
         """
         return [mock for mock in self.mocks if not mock.isdone()]
 
-    def ispending(self):
+    def ispending(self) -> int:
         """
         Returns the ``True`` if the engine has pending mocks to be matched.
         Otherwise ``False``.
@@ -332,7 +355,7 @@ class Engine:
         """
         return len(self.pending_mocks())
 
-    def isactive(self):
+    def isactive(self) -> bool:
         """
         Returns the current engine enabled/disabled status.
 
@@ -341,7 +364,7 @@ class Engine:
         """
         return self.active
 
-    def isdone(self):
+    def isdone(self) -> bool:
         """
         Returns True if all the registered mocks has been triggered.
 
@@ -350,10 +373,10 @@ class Engine:
         """
         return all(mock.isdone() for mock in self.mocks)
 
-    def _append(self, target, *fns):
+    def _append(self, target: list[Any], *fns: Any) -> None:
         (target.append(fn) for fn in fns if isfunction(fn))
 
-    def filter(self, *filters):
+    def filter(self, *filters: EngineFilter) -> None:
         """
         Append engine-level HTTP request filter functions.
 
@@ -362,7 +385,7 @@ class Engine:
         """
         self._append(self.filters, *filters)
 
-    def map(self, *mappers):
+    def map(self, *mappers: EngineMapper) -> None:
         """
         Append engine-level HTTP request mapper functions.
 
@@ -371,7 +394,7 @@ class Engine:
         """
         self._append(self.mappers, *mappers)
 
-    def should_use_network(self, request):
+    def should_use_network(self, request: Request) -> bool:
         """
         Verifies if real networking mode should be used for the given
         request, passing it to the registered network filters.
@@ -393,7 +416,7 @@ class Engine:
         # Otherwise, only allow if at least one of the network filters matches
         return any(fn(request) for fn in self.network_filters)
 
-    def match(self, request):
+    def match(self, request: Request) -> Mock | Literal[False] | None:
         """
         Matches a given Request instance contract against the registered mocks.
 
@@ -407,7 +430,8 @@ class Engine:
                 with the given request contract.
 
         Returns:
-            pook.Response: the mock response to be used by the interceptor.
+            pook.Mock: the matched mock, or a falsy value if no mock matched and
+                the request should use the real network.
         """
         # Trigger engine-level request filters
         for test in self.filters:
@@ -450,6 +474,6 @@ class Engine:
         # Register unmatched request
         self.unmatched_reqs.append(request)
 
-    def no_matches(self, msg):
+    def no_matches(self, msg: str) -> NoReturn:
         """Raise `PookNoMatches` and reduce pytest printed stacktrace noise"""
         raise PookNoMatches(msg)

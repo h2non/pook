@@ -1,8 +1,14 @@
+from __future__ import annotations
+
 import warnings
+from typing import TYPE_CHECKING
 
 from .base import BaseInterceptor
 from .http import HTTPClientInterceptor
 from .urllib3 import Urllib3Interceptor
+
+if TYPE_CHECKING:
+    from .aiohttp import AIOHTTPInterceptor as _AIOHTTPInterceptor
 
 # Explicit symbols to export
 __all__ = (
@@ -18,10 +24,10 @@ __all__ = (
 )
 
 # Store built-in interceptors in pook.
-interceptors = [Urllib3Interceptor, HTTPClientInterceptor]
+interceptors: list[type[BaseInterceptor]] = [Urllib3Interceptor, HTTPClientInterceptor]
 
 
-def _load_aiohttp_interceptor():
+def _load_aiohttp_interceptor() -> type[_AIOHTTPInterceptor] | None:
     """
     Returns the aiohttp interceptor, or ``None`` if aiohttp is missing or too
     old. Older aiohttp warns instead of raising, so pook still works for every
@@ -71,7 +77,7 @@ except ImportError:
     pass
 
 
-def add(*custom_interceptors):
+def add(*custom_interceptors: type[BaseInterceptor]) -> None:
     """
     Registers a new HTTP client interceptor.
 
@@ -81,7 +87,7 @@ def add(*custom_interceptors):
     interceptors.append(*custom_interceptors)
 
 
-def get(name):
+def get(name: str) -> type[BaseInterceptor] | None:
     """
     Returns an interceptor by class name.
 
@@ -89,8 +95,9 @@ def get(name):
         name (str): interceptor class name or alias.
 
     Returns:
-        interceptor: found interceptor instance, otherwise ``None``.
+        interceptor: found interceptor class, otherwise ``None``.
     """
     for interceptor in interceptors:
         if interceptor.__name__ == name:
             return interceptor
+    return None

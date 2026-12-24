@@ -1,10 +1,16 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
 from urllib.parse import parse_qs
 
 from ..assertion import equal
 from .base import BaseMatcher, ExistsMatcher
 
+if TYPE_CHECKING:
+    from ..request import Request
 
-def _to_query_value(value):
+
+def _to_query_value(value: Any) -> Any:
     # Query string values are always strings; coerce numeric expectations
     if isinstance(value, (int, float)) and not isinstance(value, bool):
         return str(value)
@@ -16,8 +22,10 @@ class QueryMatcher(BaseMatcher):
     QueryMatcher implements an URL query params matcher.
     """
 
-    def match_query(self, query, req_query):
-        def test(key, param):
+    def match_query(
+        self, query: dict[str, Any], req_query: dict[str, list[str]]
+    ) -> bool:
+        def test(key: str, param: Any) -> bool:
             match = req_query.get(key)
             if match is None:
                 return False
@@ -35,7 +43,7 @@ class QueryMatcher(BaseMatcher):
         return all([test(key, query[key]) for key in query])
 
     @BaseMatcher.matcher
-    def match(self, req):
+    def match(self, req: Request) -> bool:
         query = self.expectation
 
         # Parse and assert type
@@ -56,11 +64,13 @@ class QueryMatcher(BaseMatcher):
 class QueryParameterExistsMatcher(ExistsMatcher):
     request_attr = "query"
 
-    def __init__(self, expectation, allow_empty, negate=False):
+    def __init__(
+        self, expectation: str, allow_empty: bool, negate: bool = False
+    ) -> None:
         super().__init__(expectation, negate)
-        self.allow_empty = allow_empty
+        self.allow_empty: bool = allow_empty
 
-    def match(self, request):
+    def match(self, request: Request) -> bool:
         if not super().match(request):
             return False
 
@@ -72,7 +82,7 @@ class QueryParameterExistsMatcher(ExistsMatcher):
 
         return True
 
-    def is_empty(self, value):
+    def is_empty(self, value: Any) -> bool:
         """
         Check for empty query parameter values.
 

@@ -1,13 +1,19 @@
+from __future__ import annotations
+
 import re
+from typing import TYPE_CHECKING
 from urllib.parse import urlparse
 
-from ..regex import isregex
+from ..regex import Pattern, isregex
 from .base import BaseMatcher
 from .path import PathMatcher
 from .query import QueryMatcher
 
+if TYPE_CHECKING:
+    from ..request import Request
+
 # URI protocol test regular expression
-protoregex = re.compile("^http[s]?://", re.IGNORECASE)
+protoregex: re.Pattern[str] = re.compile("^http[s]?://", re.IGNORECASE)
 
 
 class URLMatcher(BaseMatcher):
@@ -16,39 +22,40 @@ class URLMatcher(BaseMatcher):
     """
 
     # Matches URL as regular expression
-    regex = False
+    regex: bool = False
 
-    def __init__(self, url):
+    def __init__(self, url: str | re.Pattern[str]) -> None:
         if not url:
             raise ValueError("url argument cannot be empty")
 
         # Store original URL value
-        self.url = url
+        self.url: str | re.Pattern[str] = url
 
         # Process as regex value
-        if isregex(url):
+        if isinstance(url, Pattern) or isregex(url):
             self.regex = True
             self.expectation = url
         else:
             # Add protocol prefix in the URL
             if not protoregex.match(url):
-                self.url = f"http://{url}"
-            self.expectation = urlparse(self.url)
+                url = f"http://{url}"
+            self.url = url
+            self.expectation = urlparse(url)
 
-    def match_path(self, req):
+    def match_path(self, req: Request) -> bool:
         path = self.expectation.path
         if not path:
             return True
         return PathMatcher(path).match(req)
 
-    def match_query(self, req):
+    def match_query(self, req: Request) -> bool:
         query = self.expectation.query
         if not query:
             return True
         return QueryMatcher(query).match(req)
 
     @BaseMatcher.matcher
-    def match(self, req):
+    def match(self, req: Request) -> bool:
         url = self.expectation
 
         # Match as regex
@@ -66,8 +73,8 @@ class URLMatcher(BaseMatcher):
             ]
         )
 
-    def __str__(self):
-        return self.url
+    def __str__(self) -> str:
+        return str(self.url)
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"{self.name}({self.url})"

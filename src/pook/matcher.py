@@ -1,10 +1,19 @@
-class MatcherEngine(list):
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, List
+
+if TYPE_CHECKING:
+    from ._types import Matcher
+    from .request import Request
+
+
+class MatcherEngine(List["Matcher"]):
     """
     HTTP request matcher engine used by `pook.Mock` to test if an
     intercepted outgoing HTTP request must be mocked out or not.
     """
 
-    def add(self, matcher):
+    def add(self, matcher: Matcher) -> None:
         """
         Adds a new matcher function to the current engine.
 
@@ -13,14 +22,14 @@ class MatcherEngine(list):
         """
         self.append(matcher)
 
-    def flush(self):
+    def flush(self) -> None:
         """
         Flushes the current matcher engine, removing all the registered
         matcher functions.
         """
         self.clear()
 
-    def match(self, request):
+    def match(self, request: Request) -> tuple[bool, list[str]]:
         """
         Match the given HTTP request instance against the registered
         matcher functions in the current engine.
@@ -33,19 +42,18 @@ class MatcherEngine(list):
                 passes, otherwise ``False``. Also returns an optional list
                 of error exceptions.
         """
-        errors = []
+        errors: list[str] = []
 
-        def match(matcher):
+        def match(matcher: Matcher) -> object:
             try:
                 return matcher.match(request)
             except Exception as err:
-                err = f"{type(matcher).__name__}: {err}"
-                errors.append(err)
+                errors.append(f"{type(matcher).__name__}: {err}")
                 return False
 
         return all([match(matcher) for matcher in self]), errors
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         """
         Returns an human friendly readable instance data representation.
 

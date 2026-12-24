@@ -1,4 +1,14 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 from .interceptors import interceptors
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from .engine import Engine
+    from .interceptors import BaseInterceptor
 
 
 class MockEngine:
@@ -38,15 +48,17 @@ class MockEngine:
             traffic interceptors.
     """
 
-    def __init__(self, engine):
+    def __init__(self, engine: Engine) -> None:
         # Store pook engine
-        self.engine = engine
+        self.engine: Engine = engine
         # Store HTTP client interceptors
-        self.interceptors = []
+        self.interceptors: list[BaseInterceptor] = []
         # Self-register built-in interceptors
         self.add_interceptor(*interceptors)
 
-    def add_interceptor(self, *interceptors):
+    def add_interceptor(
+        self, *interceptors: Callable[[Engine], BaseInterceptor]
+    ) -> None:
         """
         Adds one or multiple HTTP traffic interceptors to the current
         mocking engine.
@@ -60,7 +72,7 @@ class MockEngine:
         for interceptor in interceptors:
             self.interceptors.append(interceptor(self.engine))
 
-    def flush_interceptors(self):
+    def flush_interceptors(self) -> None:
         """
         Flushes registered interceptors in the current mocking engine.
 
@@ -68,7 +80,7 @@ class MockEngine:
         """
         self.interceptors = []
 
-    def remove_interceptor(self, name):
+    def remove_interceptor(self, name: str) -> bool:
         """
         Removes a specific interceptor by name.
 
@@ -85,7 +97,7 @@ class MockEngine:
                 return True
         return False
 
-    def activate(self):
+    def activate(self) -> None:
         """
         Activates the registered interceptors in the mocking engine.
 
@@ -95,7 +107,7 @@ class MockEngine:
         """
         [interceptor.activate() for interceptor in self.interceptors]
 
-    def disable(self):
+    def disable(self) -> None:
         """
         Disables interceptors and stops intercepting any outgoing HTTP traffic.
         """

@@ -1,4 +1,7 @@
+from __future__ import annotations
+
 import re
+from typing import Any
 
 from .assertion import test
 
@@ -6,25 +9,25 @@ from .assertion import test
 NEGATE = "!!"
 
 
-def compile(expr):
+def compile(expr: str) -> re.Pattern[str] | None:
     try:
         return re.compile(expr, re.IGNORECASE)
     except Exception:
-        pass
+        return None
 
 
-def match(expr, value):
+def match(expr: str, value: str) -> bool:
     regex = compile(expr)
     if not regex:
         return False
     return regex.match(value) is not None
 
 
-def strip_negate(value):
+def strip_negate(value: str) -> str:
     return value[len(NEGATE) :].lstrip()
 
 
-def compare(expr, value, regex_expr=False):
+def compare(expr: Any, value: Any, regex_expr: bool = False) -> bool:
     """
     Compares an string or regular expression againast a given value.
 

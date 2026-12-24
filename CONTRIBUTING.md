@@ -42,6 +42,14 @@ To run tests only for a specific version, affix the version designation to the e
 hatch run test.pypy3.11:test
 ```
 
+## Type information
+
+Pook ships its type annotations to its users, so annotate everything that is public. `hatch run types` checks pook itself. To check what users of pook see, run the following, which type checks `tests/unit/typing_test.py` against the built package with mypy and pyright:
+
+```bash
+hatch run typing:check
+```
+
 ## Documentation
 
 Generate the documentation site by running:

@@ -1,8 +1,11 @@
+from __future__ import annotations
+
 import functools
 import re
 from inspect import iscoroutinefunction
 from contextlib import contextmanager
 from inspect import isfunction
+from typing import TYPE_CHECKING, Any, overload
 
 from .activate_async import activate_async
 from .engine import Engine
@@ -11,6 +14,23 @@ from .mock import Mock
 from .mock_engine import MockEngine
 from .request import Request
 from .response import Response
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Coroutine, Generator
+    from typing import ParamSpec, TypeVar
+
+    from typing_extensions import Unpack
+
+    from ._types import (
+        CustomMockEngine,
+        EngineMockOptions,
+        MethodMockOptions,
+        NetworkFilter,
+        StrOrRegex,
+    )
+
+    P = ParamSpec("P")
+    R = TypeVar("R")
 
 # Public API symbols to export
 __all__ = (
@@ -55,7 +75,7 @@ __all__ = (
 _engine = Engine()
 
 
-def debug(enable=True):
+def debug(enable: bool = True) -> None:
     """
     Enables or disables debug mode in the current mock engine.
 
@@ -65,7 +85,7 @@ def debug(enable=True):
     _engine.debug = enable
 
 
-def engine():
+def engine() -> Engine:
     """
     Returns the current running mock engine.
 
@@ -75,7 +95,7 @@ def engine():
     return _engine
 
 
-def set_mock_engine(engine):
+def set_mock_engine(engine: Callable[[Engine], CustomMockEngine]) -> None:
     """
     Sets a custom mock engine, replacing the built-in one.
 
@@ -90,7 +110,15 @@ def set_mock_engine(engine):
     _engine.set_mock_engine(engine)
 
 
-def activate(fn=None):
+@overload
+def activate(fn: None = None) -> None: ...
+@overload
+def activate(
+    fn: Callable[P, Coroutine[Any, Any, R]],
+) -> Callable[P, Coroutine[Any, Any, R]]: ...
+@overload
+def activate(fn: Callable[P, object]) -> Callable[P, None]: ...
+def activate(fn: Callable[..., Any] | None = None) -> Callable[..., Any] | None:
     """
     Enables the HTTP traffic interceptors.
 
@@ -132,7 +160,7 @@ def activate(fn=None):
         return activate_async(fn, _engine)
 
     @functools.wraps(fn)
-    def wrapper(*args, **kw):
+    def wrapper(*args: Any, **kw: Any) -> None:
         _engine.activate()
         try:
             fn(*args, **kw)
@@ -143,7 +171,15 @@ def activate(fn=None):
     return wrapper
 
 
-def on(fn=None):
+@overload
+def on(fn: None = None) -> None: ...
+@overload
+def on(
+    fn: Callable[P, Coroutine[Any, Any, R]],
+) -> Callable[P, Coroutine[Any, Any, R]]: ...
+@overload
+def on(fn: Callable[P, object]) -> Callable[P, None]: ...
+def on(fn: Callable[..., Any] | None = None) -> Callable[..., Any] | None:
     """
     Enables the HTTP traffic interceptors.
     Alias to ``pook.activate()``.
@@ -175,14 +211,14 @@ def on(fn=None):
     return activate(fn)
 
 
-def disable():
+def disable() -> None:
     """
     Disables HTTP traffic interceptors.
     """
     _engine.disable()
 
 
-def off():
+def off() -> None:
     """
     Disables mock engine, HTTP traffic interceptors and flushed all the
     registered mocks.
@@ -193,7 +229,7 @@ def off():
     reset()
 
 
-def reset():
+def reset() -> None:
     """
     Resets current mock engine state, flushing all the registered mocks.
 
@@ -203,7 +239,7 @@ def reset():
 
 
 @contextmanager
-def use(network=False):
+def use(network: bool = False) -> Generator[Engine, None, None]:
     """
     Creates a new isolated mock engine to be used via context manager.
 
@@ -242,7 +278,7 @@ def use(network=False):
 
 
 @contextmanager
-def context(network=False):
+def context(network: bool = False) -> Generator[Engine, None, None]:
     """
     Create a new isolated mock engine to be used via context manager.
 
@@ -261,7 +297,7 @@ def context(network=False):
 
 
 @contextmanager
-def use_network():
+def use_network() -> Generator[Engine, None, None]:
     """
     Creates a new mock engine to be used as context manager
 
@@ -277,7 +313,7 @@ def use_network():
         yield engine
 
 
-def enable_network(*hostnames):
+def enable_network(*hostnames: StrOrRegex) -> None:
     """
     Enables real networking mode for unmatched mocks in the current
     mock engine.
@@ -285,14 +321,14 @@ def enable_network(*hostnames):
     _engine.enable_network(*hostnames)
 
 
-def disable_network():
+def disable_network() -> None:
     """
     Disables real traffic networking mode in the current mock engine.
     """
     _engine.disable_network()
 
 
-def use_network_filter(*fn):
+def use_network_filter(*fn: NetworkFilter) -> None:
     """
     Adds network filters to determine if certain outgoing
     unmatched HTTP traffic can stablish real network connections.
@@ -303,7 +339,7 @@ def use_network_filter(*fn):
     _engine.use_network_filter(*fn)
 
 
-def flush_network_filters():
+def flush_network_filters() -> None:
     """
     Flushes registered real networking filters in the current
     mock engine.
@@ -311,7 +347,7 @@ def flush_network_filters():
     _engine.flush_network_filters()
 
 
-def mock(url=None, **kw):
+def mock(url: StrOrRegex | None = None, **kw: Unpack[EngineMockOptions]) -> Mock:
     """
     Creates and register a new HTTP mock.
 
@@ -327,7 +363,7 @@ def mock(url=None, **kw):
     return _engine.mock(url, **kw)
 
 
-def get(url, **kw):
+def get(url: StrOrRegex, **kw: Unpack[MethodMockOptions]) -> Mock:
     """
     Registers a new mock HTTP request with GET method.
 
@@ -343,7 +379,7 @@ def get(url, **kw):
     return mock(url, method="GET", **kw)
 
 
-def post(url, **kw):
+def post(url: StrOrRegex, **kw: Unpack[MethodMockOptions]) -> Mock:
     """
     Registers a new mock HTTP request with POST method.
 
@@ -359,7 +395,7 @@ def post(url, **kw):
     return mock(url, method="POST", **kw)
 
 
-def put(url, **kw):
+def put(url: StrOrRegex, **kw: Unpack[MethodMockOptions]) -> Mock:
     """
     Registers a new mock HTTP request with PUT method.
 
@@ -375,7 +411,7 @@ def put(url, **kw):
     return mock(url, method="PUT", **kw)
 
 
-def delete(url, **kw):
+def delete(url: StrOrRegex, **kw: Unpack[MethodMockOptions]) -> Mock:
     """
     Registers a new mock HTTP request with DELETE method.
 
@@ -391,7 +427,7 @@ def delete(url, **kw):
     return mock(url, method="DELETE", **kw)
 
 
-def head(url, **kw):
+def head(url: StrOrRegex, **kw: Unpack[MethodMockOptions]) -> Mock:
     """
     Registers a new mock HTTP request with HEAD method.
 
@@ -407,7 +443,7 @@ def head(url, **kw):
     return mock(url, method="HEAD", **kw)
 
 
-def patch(url=None, **kw):
+def patch(url: StrOrRegex | None = None, **kw: Unpack[MethodMockOptions]) -> Mock:
     """
     Registers a new mock HTTP request with PATCH method.
 
@@ -423,7 +459,7 @@ def patch(url=None, **kw):
     return mock(url, method="PATCH", **kw)
 
 
-def options(url=None, **kw):
+def options(url: StrOrRegex | None = None, **kw: Unpack[MethodMockOptions]) -> Mock:
     """
     Registers a new mock HTTP request with OPTIONS method.
 
@@ -439,7 +475,7 @@ def options(url=None, **kw):
     return mock(url, method="OPTIONS", **kw)
 
 
-def pending():
+def pending() -> int:
     """
     Returns the numbers of pending mocks to be matched.
 
@@ -449,7 +485,7 @@ def pending():
     return _engine.pending()
 
 
-def ispending():
+def ispending() -> int:
     """
     Returns the numbers of pending mocks to be matched.
 
@@ -459,7 +495,7 @@ def ispending():
     return _engine.ispending()
 
 
-def pending_mocks():
+def pending_mocks() -> list[Mock]:
     """
     Returns pending mocks to be matched.
 
@@ -469,7 +505,7 @@ def pending_mocks():
     return _engine.pending_mocks()
 
 
-def unmatched_requests():
+def unmatched_requests() -> list[Request]:
     """
     Returns a ``tuple`` of unmatched requests.
 
@@ -482,7 +518,7 @@ def unmatched_requests():
     return _engine.unmatched_requests()
 
 
-def unmatched():
+def unmatched() -> int:
     """
     Returns the total number of unmatched requests intercepted by pook.
 
@@ -495,7 +531,7 @@ def unmatched():
     return _engine.unmatched()
 
 
-def isunmatched():
+def isunmatched() -> bool:
     """
     Returns ``True`` if there are unmatched requests. Otherwise ``False``.
 
@@ -508,7 +544,7 @@ def isunmatched():
     return _engine.isunmatched()
 
 
-def isactive():
+def isactive() -> bool:
     """
     Returns ``True`` if pook is active and intercepting traffic.
     Otherwise ``False``.
@@ -519,7 +555,7 @@ def isactive():
     return _engine.isactive()
 
 
-def isdone():
+def isdone() -> bool:
     """
     Returns True if all the registered mocks has been triggered.
 
@@ -529,7 +565,7 @@ def isdone():
     return _engine.isdone()
 
 
-def regex(expression, flags=re.IGNORECASE):
+def regex(expression: str, flags: int = re.IGNORECASE) -> re.Pattern[str]:
     """
     Convenient shortcut to ``re.compile()`` for fast, easy to use
     regular expression compilation without an extra import statement.
@@ -540,7 +576,7 @@ def regex(expression, flags=re.IGNORECASE):
             Defaults to ``re.IGNORECASE``
 
     Returns:
-        expression (str): string based regular expression.
+        re.Pattern: compiled regular expression.
 
     Raises:
         Exception: in case of regular expression compilation error

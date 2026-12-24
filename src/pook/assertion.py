@@ -1,9 +1,12 @@
+from __future__ import annotations
+
+from typing import Any
 from unittest import TestCase
 
 from .regex import isregex, isregex_expr, strip_regex
 
 
-def test_case():
+def test_case() -> TestCase:
     """
     Creates a new ``unittest.TestCase`` instance.
 
@@ -15,7 +18,7 @@ def test_case():
     return test
 
 
-def equal(x, y):
+def equal(x: Any, y: Any) -> bool:
     """
     Shortcut function for ``unittest.TestCase.assertEqual()``.
 
@@ -32,7 +35,7 @@ def equal(x, y):
     return test_case().assertEqual(x, y) or True
 
 
-def matches(x, y, regex_expr=False):
+def matches(x: Any, y: Any, regex_expr: bool = False) -> bool:
     """
     Tries to match a regular expression value ``x`` against ``y``.
     Aliast``unittest.TestCase.assertEqual()``
@@ -58,7 +61,7 @@ def matches(x, y, regex_expr=False):
     return test_case().assertRegex(y, x) or True
 
 
-def test(x, y, regex_expr=False):
+def test(x: Any, y: Any, regex_expr: bool = False) -> bool:
     """
     Compares to values based on regular expression matching or
     strict equality comparison.

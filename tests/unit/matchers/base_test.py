@@ -1,6 +1,9 @@
+import re
+
 import pytest
 
 from pook.matchers.base import BaseMatcher
+from pook.matchers.url import URLMatcher
 
 
 class _BaseMatcher(BaseMatcher):
@@ -35,7 +38,12 @@ def test_base_matcher_exceptions():
 
 
 def test_base_matcher_matcher():
-    assert BaseMatcher.matcher(lambda x: True)(BaseMatcher)
+    assert BaseMatcher.matcher(lambda x: True)(_BaseMatcher("foo"))
 
     matcher = _BaseMatcher("foo", negate=True)
     assert BaseMatcher.matcher(lambda x: False)(matcher)
+
+
+def test_str_of_non_string_expectations():
+    assert str(_BaseMatcher({"foo": "bar"})) == "{'foo': 'bar'}"
+    assert str(URLMatcher(re.compile("foo"))) == "re.compile('foo')"

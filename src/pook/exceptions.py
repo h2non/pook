@@ -1,4 +1,7 @@
+from __future__ import annotations
+
 import warnings
+from typing import Any
 
 
 class PookInvalidBody(Exception):
@@ -14,7 +17,7 @@ class PookNetworkFilterError(Exception):
 
 
 class PookExpiredMock(Exception):
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
         warnings.warn(
             "PookExpiredMock is deprecated and will be removed in a future version of Pook",
             DeprecationWarning,
