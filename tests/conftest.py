@@ -50,6 +50,9 @@ class HttpbinLikeResource:
 
     on_post_status = on_get_status
 
+    def on_get_headers(self, req: falcon.Request, resp: falcon.Response):
+        resp.media = req.headers
+
 
 class HttpbinLike:
     def __init__(self, schema: str, host: str):
@@ -66,6 +69,7 @@ def local_responder():
     app = falcon.App()
     resource = HttpbinLikeResource()
     app.add_route("/status/{status:int}", resource, suffix="status")
+    app.add_route("/headers", resource, suffix="headers")
 
     # falcon types one of the WSGI callbacks slightly more strictly than wsgiref
     server = make_server("127.0.0.1", 8080, app)  # ty: ignore[invalid-argument-type]
@@ -89,6 +93,12 @@ def url_404(local_responder):
     If pook does not match the request (and if that was the intended behaviour)
     then the 404 status code makes that obvious!"""
     return local_responder + "/status/404"
+
+
+@pytest.fixture
+def url_headers(local_responder):
+    """Replies with the received request headers as JSON, with upper case names."""
+    return local_responder + "/headers"
 
 
 @pytest.fixture

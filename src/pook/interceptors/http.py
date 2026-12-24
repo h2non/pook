@@ -1,5 +1,6 @@
 import io
 import socket
+from contextvars import ContextVar
 from http.client import _CS_REQ_SENT, HTTPMessage  # ty: ignore[missing-module-member]
 from http.client import HTTPSConnection
 
@@ -16,7 +17,9 @@ PATCHES = ("http.client.HTTPConnection.request",)
 RESPONSE_CLASS = "HTTPResponse"
 RESPONSE_PATH = "http.client"
 
-URLLIB3_BYPASS = "__urllib3_bypass__"
+# Set while the urllib3 interceptor sends a real request. urllib3 1.x sends it
+# through http.client, where it must not be intercepted a second time.
+URLLIB3_BYPASS = ContextVar("URLLIB3_BYPASS", default=False)
 
 
 def HTTPResponse(*args, **kw):
@@ -125,10 +128,7 @@ class HTTPClientInterceptor(BaseInterceptor):
     def _patch(self, path):
         def handler(conn, method, url, body=None, headers=None, **kw):
             # Detect if httplib was called by urllib3 interceptor
-            # This is a bit ugly, I know. Ideas are welcome!
-            if headers and URLLIB3_BYPASS in headers:
-                # Remove bypass header used as flag
-                headers.pop(URLLIB3_BYPASS)
+            if URLLIB3_BYPASS.get():
                 # Call original patched function
                 return request(conn, method, url, body=body, headers=headers, **kw)
 
