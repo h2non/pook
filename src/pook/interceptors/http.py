@@ -83,16 +83,17 @@ class HTTPClientInterceptor(BaseInterceptor):
         mockres.length = len(res_body)
         # Buffered like a real response, which peek() needs
         mockres.fp = io.BufferedReader(io.BytesIO(res_body))
-        # The body is never encoded in chunks, even if the headers say so
+        # fp holds the plain body, without chunk sizes, even if the headers say
+        # it is chunked. The default, "UNKNOWN", is truthy, so always set this.
         mockres.chunked = False
 
         for hkey, hval in res._headers.iterlines():
             mockres.headers.add_header(hkey, hval)
 
-        if (
-            "Content-Length" not in mockres.headers
-            and "Transfer-Encoding" not in mockres.headers
-        ):
+        if "Transfer-Encoding" in mockres.headers:
+            # The size of a chunked body isn't known until it has been read
+            mockres.length = None
+        elif "Content-Length" not in mockres.headers:
             mockres.headers["Content-Length"] = str(mockres.length)
 
         def getresponse():

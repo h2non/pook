@@ -136,3 +136,5 @@ def test_chunked_response_has_no_content_length():
 
     assert res.headers.get("Transfer-Encoding") == "chunked"
     assert "Content-Length" not in res.headers
+    assert res.length is None
+    assert res.read() == b"Hello from pook"
