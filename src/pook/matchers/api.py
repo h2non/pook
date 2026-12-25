@@ -5,7 +5,11 @@ from .json import JSONMatcher
 from .json_schema import JSONSchemaMatcher
 from .method import MethodMatcher
 from .path import PathMatcher
-from .query import QueryMatcher, QueryParameterExistsMatcher
+from .query import (
+    QueryMatcher,
+    QueryParameterAbsentMatcher,
+    QueryParameterExistsMatcher,
+)
 from .url import URLMatcher
 from .xml import XMLMatcher
 
@@ -26,6 +30,7 @@ __all__ = (
     "JSONMatcher",
     "JSONSchemaMatcher",
     "QueryMatcher",
+    "QueryParameterAbsentMatcher",
 )
 
 # List of built-in matchers
@@ -43,6 +48,7 @@ matchers = [
     JSONSchemaMatcher,
     QueryMatcher,
     QueryParameterExistsMatcher,
+    QueryParameterAbsentMatcher,
 ]
 
 

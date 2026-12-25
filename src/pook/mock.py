@@ -64,6 +64,7 @@ class Mock:
         content (str): Same as ``type`` argument.
         params (dict): Matches the given URL params.
         param_exists (str): Matches if a given URL param exists.
+        param_absent (str|list|tuple): Matches if the given URL params are absent.
         params_exists (list|tuple): Matches if a given URL params exists.
         body (str|regex): Matches the payload body by regex or
             strict comparison.
@@ -125,6 +126,7 @@ class Mock:
         "method",
         "url",
         "param",
+        "param_absent",
         "param_exists",
         "params",
         "path",
@@ -383,6 +385,25 @@ class Mock:
             self: current Mock instance.
         """
         self.add_matcher(matcher("QueryParameterExistsMatcher", name, allow_empty))
+        return self
+
+    def param_absent(self, *names):
+        """
+        Checks that the given URL param names are absent from the URL.
+
+        Arguments:
+            *names (str): param names that must be absent.
+
+        Returns:
+            self: current Mock instance.
+        """
+        if len(names) == 1 and isinstance(names[0], (list, tuple)):
+            names = names[0]
+        if not names:
+            raise ValueError("`names` must not be empty")
+
+        for name in names:
+            self.add_matcher(matcher("QueryParameterAbsentMatcher", name))
         return self
 
     def params(self, params):
