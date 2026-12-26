@@ -67,11 +67,14 @@ class MockedTransportMixin:
 
         return req
 
+    def _get_content(self, body):
+        return body
+
     def _build_response(self, httpx_request, mock_response: Response):
         res = self.response_cls(
             status_code=mock_response._status,
             headers=mock_response._headers,
-            content=mock_response._body,
+            content=self._get_content(mock_response._body),
             extensions={
                 # TODO: Add HTTP2 response support
                 "http_version": b"HTTP/1.1",
@@ -88,11 +91,23 @@ class MockedTransportMixin:
         res.is_closed = False
         if hasattr(res, "_content"):
             del res._content
+        # The decoder of a compressed body is used up too
+        if hasattr(res, "_decoder"):
+            del res._decoder
 
         return res
 
 
+async def _aiter_chunks(chunks):
+    for chunk in chunks:
+        yield chunk
+
+
 class AsyncTransportMixin(MockedTransportMixin):
+    def _get_content(self, body):
+        # Async clients refuse to read from a sync iterable
+        return _aiter_chunks(body) if isinstance(body, list) else body
+
     async def _get_pook_request(self, httpx_request) -> Request:
         req = self._build_pook_request(httpx_request)
         req.body = await httpx_request.aread()

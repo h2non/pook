@@ -5,6 +5,7 @@ from textwrap import dedent
 from urllib.request import urlopen
 
 import pytest
+import requests
 
 import pook
 from pook.exceptions import PookNoMatches
@@ -215,6 +216,38 @@ def test_body_matches_string_regex(local_responder, mock):
     )
 
     assert mock.match(req) == (True, [])
+
+
+def test_body_matches_string_regex_non_utf8_bytes(local_responder, mock):
+    mock.body(re.compile(r"hello, me!"))
+    req = Request(
+        url=local_responder.url,
+        body=b"\x80\xffhello, me!\xfe",
+    )
+
+    assert mock.match(req) == (True, [])
+
+
+def test_body_not_matches_string_regex_non_utf8_bytes(local_responder, mock):
+    mock.body(re.compile(r"missing"))
+    req = Request(
+        url=local_responder.url,
+        body=b"\x80\xffhello, me!\xfe",
+    )
+
+    matched, errors = mock.match(req)
+    assert not matched
+    assert len(errors) == 1
+    assert "Regex didn't match" in errors[0]
+
+
+@pytest.mark.pook
+def test_body_string_regex_non_utf8_bytes_integrated(url_404):
+    pook.post(url_404).body(re.compile(r"filename=report\.pdf")).reply(200).body("ok")
+
+    res = requests.post(url_404, data=b"filename=report.pdf\r\n\x80\xff\xfe")
+    assert res.status_code == 200
+    assert res.text == "ok"
 
 
 def test_body_matches_bytes_regex(local_responder, mock):

@@ -1,12 +1,17 @@
 import asyncio
 from collections.abc import Sequence
 import json
-from typing import Mapping, Optional, Tuple
+from typing import Literal, Mapping, Optional, Tuple
 
 import pytest
 
 import pook
 from pook.exceptions import PookNoMatches
+
+
+PIECES_BODY = b"first line\nsecond line\n\nlast line"
+
+ReadMode = Literal["partial", "lines", "chunks"]
 
 
 class StandardTests:
@@ -37,6 +42,24 @@ class StandardTests:
             )
 
         raise NotImplementedError("Sub-classes must implement `make_request`")
+
+    async def aread_pieces(self, url: str, mode: ReadMode, size: int) -> list[bytes]:
+        raise NotImplementedError(
+            "Sub-classes for async transports must implement `aread_pieces`"
+        )
+
+    def read_pieces(self, url: str, mode: ReadMode, size: int) -> list[bytes]:
+        """
+        GET ``url`` and return the pieces its body was read in.
+
+        - ``partial``: a read of ``size`` bytes, then a read of the rest
+        - ``lines``: one piece for each line, with or without its line ending
+        - ``chunks``: the client's iterator over chunks of up to ``size`` bytes
+        """
+        if self.is_async:
+            return self.loop.run_until_complete(self.aread_pieces(url, mode, size))
+
+        raise NotImplementedError("Sub-classes must implement `read_pieces`")
 
     @pytest.fixture(autouse=True, scope="class")
     def _loop(self, request):
@@ -260,3 +283,43 @@ class StandardTests:
 
         with pytest.raises(PookNoMatches):
             self.make_request("GET", url_404)
+
+    @pytest.fixture(params=["plain", "chunked", "chunked list"])
+    def pieces_url(self, request, url_404):
+        """URL of a mock that replies with ``PIECES_BODY``."""
+        body: bytes | list[bytes] = PIECES_BODY
+        if request.param == "chunked list":
+            # Split in the middle of a line
+            body = [PIECES_BODY[:15], PIECES_BODY[15:]]
+        pook.get(url_404).reply(200).body(body, chunked=request.param != "plain")
+        return url_404
+
+    @pytest.mark.pook
+    def test_read_full(self, pieces_url):
+        """The whole body can be read at once."""
+        status, body, *_ = self.make_request("GET", pieces_url)
+
+        assert status == 200
+        assert body == PIECES_BODY
+
+    @pytest.mark.pook
+    def test_read_partial(self, pieces_url):
+        """Reading some of the body leaves the rest to be read later."""
+        pieces = self.read_pieces(pieces_url, "partial", 4)
+
+        assert pieces == [PIECES_BODY[:4], PIECES_BODY[4:]]
+
+    @pytest.mark.pook
+    def test_read_lines(self, pieces_url):
+        """The body can be iterated over by line."""
+        pieces = self.read_pieces(pieces_url, "lines", 4)
+
+        assert [line.rstrip(b"\n") for line in pieces] == PIECES_BODY.split(b"\n")
+
+    @pytest.mark.pook
+    def test_read_chunks(self, pieces_url):
+        """The body can be iterated over in chunks of a limited size."""
+        pieces = self.read_pieces(pieces_url, "chunks", 4)
+
+        assert b"".join(pieces) == PIECES_BODY
+        assert all(0 < len(piece) <= 4 for piece in pieces)

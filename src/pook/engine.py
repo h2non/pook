@@ -1,11 +1,10 @@
 from __future__ import annotations
 
 from functools import partial
-from inspect import isfunction
 from typing import TYPE_CHECKING, Any, Literal, NoReturn
 
 from .exceptions import PookNoMatches
-from .mock import Mock
+from .mock import Mock, _append_funcs
 from .mock_engine import MockEngine
 from .regex import isregex
 
@@ -373,9 +372,6 @@ class Engine:
         """
         return all(mock.isdone() for mock in self.mocks)
 
-    def _append(self, target: list[Any], *fns: Any) -> None:
-        (target.append(fn) for fn in fns if isfunction(fn))
-
     def filter(self, *filters: EngineFilter) -> None:
         """
         Append engine-level HTTP request filter functions.
@@ -383,7 +379,7 @@ class Engine:
         Arguments:
             filters*: variadic filter functions to be added.
         """
-        self._append(self.filters, *filters)
+        _append_funcs(self.filters, filters)
 
     def map(self, *mappers: EngineMapper) -> None:
         """
@@ -392,7 +388,7 @@ class Engine:
         Arguments:
             filters*: variadic mapper functions to be added.
         """
-        self._append(self.mappers, *mappers)
+        _append_funcs(self.mappers, mappers)
 
     def should_use_network(self, request: Request) -> bool:
         """
@@ -427,7 +423,7 @@ class Engine:
 
         Raises:
             pook.PookNoMatches: if networking is disabled and no mock matches
-                with the given request contract.
+                with the given request contract, or a filter rejects it.
 
         Returns:
             pook.Mock: the matched mock, or a falsy value if no mock matched and
@@ -436,6 +432,14 @@ class Engine:
         # Trigger engine-level request filters
         for test in self.filters:
             if not test(request, self):
+                # The interceptors send a request without a mock to the network
+                if not self.should_use_network(request):
+                    self.no_matches(
+                        "pook error!\n\n=> An engine filter rejected the following "
+                        f"request and it can't use the real network:\n{request}"
+                    )
+                # Register unmatched request
+                self.unmatched_reqs.append(request)
                 return False
 
         # Trigger engine-level request mappers

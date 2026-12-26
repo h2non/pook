@@ -9,7 +9,7 @@ from unittest import mock
 
 from pook.request import Request
 from pook.interceptors.base import BaseInterceptor
-from pook.interceptors.http import URLLIB3_BYPASS
+from pook.interceptors.http import URLLIB3_BYPASS, encode_chunks
 
 PATCHES = (
     "requests.packages.urllib3.connectionpool.HTTPConnectionPool.urlopen",
@@ -70,45 +70,6 @@ class FakeResponse:
         return self.closed
 
 
-class FakeChunkedResponseBody:
-    def __init__(self, chunks):
-        # append a terminating chunk
-        chunks.append(b"")
-
-        self.position = 0
-        self.stream = b"".join([self._encode(c) for c in chunks])
-        self.closed = False
-
-    def _encode(self, chunk):
-        length = "%X\r\n" % len(chunk)
-        return length.encode() + chunk + b"\r\n"
-
-    def read_chunk(self, amt=-1, whole=False):
-        if whole or amt == -1:
-            end_idx = self.stream.index(b"\r\n", self.position) + 2
-        else:
-            end_idx = self.position + amt
-
-        chunk = self.stream[self.position : end_idx]
-        self.position = end_idx
-
-        return chunk
-
-    def readline(self, size=-1):
-        # urllib3 >= 2.8 passes a maximum line length; chunk-size lines
-        # produced by _encode are always far shorter, so it can be ignored.
-        return self.read_chunk(whole=True)
-
-    def read(self, amt=-1):
-        return self.read_chunk(amt)
-
-    def flush(self):
-        pass
-
-    def close(self):
-        self.closed = True
-
-
 class Urllib3Interceptor(BaseInterceptor):
     """
     Urllib3 HTTP traffic interceptor.
@@ -149,8 +110,11 @@ class Urllib3Interceptor(BaseInterceptor):
             body_chunks = body if isinstance(body, list) else [body]
 
             body = ClientHTTPResponse(MockSock)  # ty: ignore[invalid-argument-type]
-            fp = FakeChunkedResponseBody(body_chunks)
+            fp = io.BufferedReader(io.BytesIO(encode_chunks(body_chunks)))
             body.fp = fp  # ty: ignore[invalid-assignment]
+            # Normally set when http.client parses the response headers
+            body.chunked = True
+            body.chunk_left = None
         else:
             # Assume that the body is a bytes-like object
             body = io.BytesIO(res._body)
