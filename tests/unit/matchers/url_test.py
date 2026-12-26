@@ -27,6 +27,11 @@ def run_test(match_url, url, matches, regex=False):
         # Valid cases
         ("http://foo.com", "http://foo.com", True),
         ("http://foo.com:80", "http://foo.com:80", True),
+        ("http://foo.com:80", "http://foo.com", True),
+        ("http://foo.com", "http://foo.com:80", True),
+        ("https://foo.com:443", "https://foo.com", True),
+        ("https://foo.com", "https://foo.com:443", True),
+        ("http://foo.com", "http://foo.com:8080", True),
         ("http://foo.com", "http://foo.com/foo/bar", True),
         ("http://foo.com/foo", "http://foo.com/foo", True),
         ("http://foo.com/foo/bar", "http://foo.com/foo/bar", True),
@@ -35,6 +40,9 @@ def run_test(match_url, url, matches, regex=False):
         # Invalid cases
         ("http://foo.com", "http://bar.com", False),
         ("http://foo.com:80", "http://foo.com:443", False),
+        ("http://foo.com:8080", "http://foo.com", False),
+        ("http://foo.com:443", "http://foo.com", False),
+        ("https://foo.com:80", "https://foo.com", False),
         ("http://foo.com/foo", "http://foo.com", False),
         ("http://foo.com/foo", "http://foo.com/bar", False),
         ("http://foo.com/foo/bar", "http://foo.com/bar/foo", False),

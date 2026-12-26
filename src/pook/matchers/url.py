@@ -9,6 +9,8 @@ from .query import QueryMatcher
 # URI protocol test regular expression
 protoregex = re.compile("^http[s]?://", re.IGNORECASE)
 
+DEFAULT_PORTS = {"http": 80, "https": 443}
+
 
 class URLMatcher(BaseMatcher):
     """
@@ -55,12 +57,15 @@ class URLMatcher(BaseMatcher):
         if self.regex:
             return self.compare(url, req.url.geturl(), regex_expr=True)
 
+        # Clients such as httpx and aiohttp leave the default port out of the URL
+        req_port = req.url.port or DEFAULT_PORTS.get(req.url.scheme)
+
         # Match URL
         return all(
             [
                 self.compare(url.scheme, req.url.scheme),
                 self.compare(url.hostname, req.url.hostname),
-                self.compare(url.port or req.url.port, req.url.port),
+                self.compare(url.port or req_port, req_port),
                 self.match_path(req),
                 self.match_query(req),
             ]
