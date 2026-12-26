@@ -1,3 +1,5 @@
+from urllib.request import urlopen
+
 import pytest
 import urllib3
 import requests
@@ -20,7 +22,7 @@ class TestStandardUrllib3(StandardTests):
 
         http = urllib3.PoolManager()
         response = http.request(method, url, content, headers=req_headers)
-        return response.status, response.read(), response.headers
+        return response.status, response.data, response.headers
 
     def read_pieces(self, url, mode, size):
         response = urllib3.PoolManager().request("GET", url, preload_content=False)
@@ -106,6 +108,34 @@ def test_chunked_response_empty(url_404):
 
 def test_chunked_response_contains_newline(url_404):
     assert_chunked_response(url_404, "newline\r\n", [b"newline\r\n"])
+
+
+@pytest.mark.pook
+def test_request_headers_are_not_changed(url_404):
+    pook.get(url_404).times(2).reply(200)
+    headers = {"x-hello": "from pook"}
+
+    urllib3.PoolManager().request("GET", url_404, headers=headers)
+    response = requests.get(url_404, headers=headers)
+
+    assert headers == {"x-hello": "from pook"}
+    assert "__urllib3_bypass__" not in response.request.headers
+
+
+@pytest.mark.pook
+def test_request_made_while_sending_the_body(url_404, url_headers):
+    """Mocks still work for other clients while urllib3 sends a real request."""
+    pook.get(url_404).reply(200).body("from pook")
+    pook.enable_network()
+    received = []
+
+    def body():
+        received.append(urlopen(url_404).read())
+        yield b"hello"
+
+    urllib3.PoolManager().request("GET", url_headers, body=body())
+
+    assert received == [b"from pook"]
 
 
 def test_activate_disable():

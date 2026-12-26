@@ -103,6 +103,22 @@ class StandardTests:
         assert mocked_body == b"hello from pook"
 
     @pytest.mark.pook(allow_pending_mocks=True)
+    def test_network_mode_headers(self, url_404, url_headers):
+        """Requests that pass through are sent with the same headers as without pook."""
+        headers = [("x-hello", "from pook")]
+        pook.get(url_404).reply(200)
+        pook.enable_network()
+
+        _, body, *_ = self.make_request("GET", url_headers, headers=headers)
+
+        pook.disable()
+
+        _, expected, *_ = self.make_request("GET", url_headers, headers=headers)
+
+        assert body and expected
+        assert json.loads(body) == json.loads(expected)
+
+    @pytest.mark.pook(allow_pending_mocks=True)
     def test_network_mode_hostname(self, url_401):
         example_com = "http://example.com"
         pook.get(example_com).header("x-pook", "1").reply(200).body("hello from pook")

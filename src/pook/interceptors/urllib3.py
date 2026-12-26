@@ -78,13 +78,9 @@ class Urllib3Interceptor(BaseInterceptor):
     def _on_request(
         self, urlopen, path, pool, method, url, body=None, headers=None, **kw
     ):
-        # Remove bypass headers
-        real_headers = dict(headers or {})
-        real_headers.pop(URLLIB3_BYPASS)
-
         # Create request contract based on incoming params
         req = Request(method)
-        req.headers = real_headers
+        req.headers = dict(headers or {})
         req.body = body
 
         # Compose URL
@@ -97,7 +93,11 @@ class Urllib3Interceptor(BaseInterceptor):
         # or silent model will be enabled, otherwise this statement won't
         # be reached (an exception will be raised before).
         if not mock:
-            return urlopen(pool, method, url, body=body, headers=headers, **kw)
+            token = URLLIB3_BYPASS.set(pool.ConnectionCls)
+            try:
+                return urlopen(pool, method, url, body=body, headers=headers, **kw)
+            finally:
+                URLLIB3_BYPASS.reset(token)
 
         # Shortcut to mock response and response body
         res = mock._response
@@ -134,10 +134,6 @@ class Urllib3Interceptor(BaseInterceptor):
 
     def _patch(self, path):
         def handler(conn, method, url, body=None, headers=None, **kw):
-            # Flag that the current request as urllib3 intercepted
-            headers = headers or {}
-            headers[URLLIB3_BYPASS] = "1"
-
             # Call request interceptor
             return self._on_request(
                 urlopen, path, conn, method, url, body=body, headers=headers, **kw
