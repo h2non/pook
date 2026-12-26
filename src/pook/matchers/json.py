@@ -36,7 +36,8 @@ class JSONMatcher(BaseMatcher):
     """
 
     def __init__(self, data, *, subset=False):
-        if subset and not isinstance(data, str):
+        # Empty objects and arrays are valid JSON, but not valid expectations
+        if not isinstance(data, str):
             data = json.dumps(data)
         BaseMatcher.__init__(self, data)
         self.subset = subset
