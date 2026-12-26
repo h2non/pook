@@ -2,7 +2,9 @@ import asyncio
 import itertools
 import json
 import re
+from functools import partial
 from textwrap import dedent
+from unittest.mock import MagicMock
 from urllib.request import urlopen
 
 import pytest
@@ -371,3 +373,26 @@ def test_unregistered_mock_as_decorator_raises(mock):
         @mock
         def fetch():
             pass
+
+
+@pytest.mark.parametrize(
+    "wrap", [lambda fn: fn, partial, lambda fn: MagicMock(wraps=fn)]
+)
+def test_callback_filter_and_map_accept_callables(mock, wrap):
+    calls = []
+
+    def callback(request, mock):
+        calls.append("callback")
+
+    def filter(request, mock):
+        calls.append("filter")
+        return True
+
+    def map(request, mock):
+        calls.append("map")
+        return request
+
+    mock.callback(wrap(callback)).filter(wrap(filter)).map(wrap(map))
+
+    assert mock.match(Request()) == (True, [])
+    assert calls == ["filter", "map", "callback"]

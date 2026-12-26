@@ -18,13 +18,13 @@ if TYPE_CHECKING:
 
 def _append_funcs(target, items):
     """
-    Helper function to append functions into a given list.
+    Helper function to append functions, or other callables, into a given list.
 
     Arguments:
         target (list): receptor list to append functions.
         items (iterable): iterable that yields elements to append.
     """
-    [target.append(item) for item in items if isfunction(item) or ismethod(item)]
+    [target.append(item) for item in items if callable(item)]
 
 
 def _trigger_request(instance, request):
