@@ -70,6 +70,7 @@ def test_engine_filter(engine):
 
     engine.enable_network()
     assert not engine.match(post)
+    assert engine.unmatched_requests() == [post]
     assert mock.total_matches == 1
 
 

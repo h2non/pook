@@ -414,6 +414,8 @@ class Engine:
                         "pook error!\n\n=> An engine filter rejected the following "
                         f"request and it can't use the real network:\n{request}"
                     )
+                # Register unmatched request
+                self.unmatched_reqs.append(request)
                 return False
 
         # Trigger engine-level request mappers
