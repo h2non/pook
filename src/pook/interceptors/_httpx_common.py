@@ -91,6 +91,9 @@ class MockedTransportMixin:
         res.is_closed = False
         if hasattr(res, "_content"):
             del res._content
+        # The decoder of a compressed body is used up too
+        if hasattr(res, "_decoder"):
+            del res._decoder
 
         return res
 
