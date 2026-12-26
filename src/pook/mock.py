@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 import functools
-from inspect import isfunction, ismethod
+from contextlib import contextmanager
+from inspect import iscoroutinefunction, isfunction, ismethod
 from typing import TYPE_CHECKING, Any, overload
 
 from furl import furl
@@ -14,7 +15,7 @@ from .request import Request
 from .response import Response
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable
+    from collections.abc import Callable, Generator, Iterable
     from types import TracebackType
     from typing import TypeVar
 
@@ -884,8 +885,8 @@ class Mock:
         # Remove mock to prevent decorator definition scope collision
         engine.remove_mock(self)
 
-        @functools.wraps(fn)
-        def decorator(*args: Any, **kw: Any) -> Any:
+        @contextmanager
+        def registered() -> Generator[None, None, None]:
             # Re-register mock on decorator call
             engine.add_mock(self)
 
@@ -896,9 +897,9 @@ class Mock:
             if not engine_active:
                 engine.activate()
 
-            # Call decorated target function
+            # Run decorated target function
             try:
-                return fn(*args, **kw)
+                yield
             finally:
                 # Finally remove mock after function execution
                 # to prevent shared state
@@ -907,6 +908,20 @@ class Mock:
                 # If the engine was not previously active, disable it
                 if not engine_active:
                     engine.disable()
+
+        if iscoroutinefunction(fn):
+            # Await the coroutine here, so the mock is active while it runs
+            @functools.wraps(fn)
+            async def async_decorator(*args: Any, **kw: Any) -> Any:
+                with registered():
+                    return await fn(*args, **kw)
+
+            return async_decorator
+
+        @functools.wraps(fn)
+        def decorator(*args: Any, **kw: Any) -> Any:
+            with registered():
+                return fn(*args, **kw)
 
         return decorator
 

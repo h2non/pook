@@ -1,3 +1,4 @@
+import asyncio
 import itertools
 import json
 import re
@@ -330,6 +331,31 @@ def test_added_mock_as_decorator(inactive_engine, url_404):
         return urlopen(url_404).status
 
     assert fetch() == 200
+    assert not inactive_engine.active
+    assert inactive_engine.mocks == []
+
+
+async def test_mocks_as_decorators_for_async(inactive_engine, url_404, url_500):
+    @pook.get(url_404, reply=200)
+    @pook.get(url_500, reply=201)
+    async def fetch():
+        await asyncio.sleep(0)
+        return urlopen(url_404).status, urlopen(url_500).status
+
+    assert inactive_engine.mocks == []
+    assert await fetch() == (200, 201)
+    assert not inactive_engine.active
+    assert inactive_engine.mocks == []
+
+
+async def test_mock_as_decorator_for_async_cleans_up_on_error(inactive_engine, url_404):
+    @pook.get(url_404, reply=200)
+    async def fail():
+        raise ValueError("boom")
+
+    with pytest.raises(ValueError, match="boom"):
+        await fail()
+
     assert not inactive_engine.active
     assert inactive_engine.mocks == []
 

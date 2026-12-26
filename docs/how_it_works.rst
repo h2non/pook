@@ -44,6 +44,9 @@ behaviour boundaries and expectations.
 Also, you can partially restrict the real networking by filtering only certain hosts.
 You can do that via :func:`pook.use_network_filter`.
 
+Resetting ``pook``, for example via :func:`pook.off`, preserves the real networking mode and its filters.
+To remove them, use :func:`pook.disable_network` and ``pook.engine().flush_network_filters()``.
+
 
 Volatile vs Persistent mocks
 ----------------------------

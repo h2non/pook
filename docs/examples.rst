@@ -33,6 +33,8 @@ Declaring mocks as decorators
 
 .. literalinclude:: ../examples/decorators.py
 
+Mocks can decorate ``async`` functions in the same way.
+
 
 Activating the mock engine via decorator within the function context
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
