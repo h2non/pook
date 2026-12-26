@@ -1,3 +1,5 @@
+from urllib.request import urlopen
+
 import pytest
 import urllib3
 import requests
@@ -118,6 +120,22 @@ def test_request_headers_are_not_changed(url_404):
 
     assert headers == {"x-hello": "from pook"}
     assert "__urllib3_bypass__" not in response.request.headers
+
+
+@pytest.mark.pook
+def test_request_made_while_sending_the_body(url_404, url_headers):
+    """Mocks still work for other clients while urllib3 sends a real request."""
+    pook.get(url_404).reply(200).body("from pook")
+    pook.enable_network()
+    received = []
+
+    def body():
+        received.append(urlopen(url_404).read())
+        yield b"hello"
+
+    urllib3.PoolManager().request("GET", url_headers, body=body())
+
+    assert received == [b"from pook"]
 
 
 def test_activate_disable():

@@ -17,9 +17,11 @@ PATCHES = ("http.client.HTTPConnection.request",)
 RESPONSE_CLASS = "HTTPResponse"
 RESPONSE_PATH = "http.client"
 
-# Set while the urllib3 interceptor sends a real request. urllib3 1.x sends it
-# through http.client, where it must not be intercepted a second time.
-URLLIB3_BYPASS = ContextVar("URLLIB3_BYPASS", default=False)
+# The connection class of the pool while the urllib3 interceptor sends a real
+# request. urllib3 1.x sends it through http.client, where it must not be
+# intercepted a second time. Other connections made meanwhile still are, e.g. by
+# a generator that produces the request body.
+URLLIB3_BYPASS = ContextVar("URLLIB3_BYPASS", default=())
 
 
 def HTTPResponse(*args, **kw):
@@ -128,7 +130,7 @@ class HTTPClientInterceptor(BaseInterceptor):
     def _patch(self, path):
         def handler(conn, method, url, body=None, headers=None, **kw):
             # Detect if httplib was called by urllib3 interceptor
-            if URLLIB3_BYPASS.get():
+            if isinstance(conn, URLLIB3_BYPASS.get()):
                 # Call original patched function
                 return request(conn, method, url, body=body, headers=headers, **kw)
 

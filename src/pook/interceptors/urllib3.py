@@ -93,7 +93,7 @@ class Urllib3Interceptor(BaseInterceptor):
         # or silent model will be enabled, otherwise this statement won't
         # be reached (an exception will be raised before).
         if not mock:
-            token = URLLIB3_BYPASS.set(True)
+            token = URLLIB3_BYPASS.set(pool.ConnectionCls)
             try:
                 return urlopen(pool, method, url, body=body, headers=headers, **kw)
             finally:
