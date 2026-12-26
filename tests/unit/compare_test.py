@@ -34,3 +34,10 @@ def test_plain_expression_still_matches():
     assert compare(re.compile("^fo+$"), "foo")
     with pytest.raises(AssertionError):
         compare("foo", "bar")
+
+
+def test_string_regex_matches_non_utf8_bytes():
+    assert compare(re.compile(r"hello"), b"\xffhello\xfe")
+    assert compare(re.compile(r"\\xffhello"), b"\xffhello\xfe")
+    with pytest.raises(AssertionError):
+        compare(re.compile(r"missing"), b"\xffhello\xfe")
