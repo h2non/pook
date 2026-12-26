@@ -35,6 +35,8 @@ class Request:
         self._method = method
         self._extra = kw.get("extra")
         self._headers = HTTPHeaderDict()
+        # Matcher used when a mock is defined by this request
+        self._body_matcher = "BodyMatcher"
 
         trigger_methods(self, kw, self.keys)
 
@@ -112,6 +114,7 @@ class Request:
             body = body.encode("utf-8", "backslashreplace")
 
         self._body = body
+        self._body_matcher = "BodyMatcher"
 
     @property
     def json(self):
@@ -124,6 +127,7 @@ class Request:
             self.body = data
         else:
             self.body = _json.dumps(data)
+        self._body_matcher = "JSONMatcher"
 
     @property
     def xml(self):
@@ -133,6 +137,7 @@ class Request:
     @xml.setter
     def xml(self, data):
         self.body = data
+        self._body_matcher = "XMLMatcher"
 
     def copy(self):
         """

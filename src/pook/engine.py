@@ -147,7 +147,9 @@ class Engine:
             self.activate()
 
         # Create the new HTTP mock expectation
-        mock = Mock(url=url, **kw)
+        if url is not None:
+            kw["url"] = url
+        mock = Mock(**kw)
         # Register the mock in the current engine
         self.add_mock(mock)
 

@@ -74,6 +74,62 @@ def test_mock_constructor(param_kwargs, query_string, url_404):
 
 
 @pytest.mark.parametrize(
+    "expected, matching, other",
+    (
+        ({}, {}, {"method": "POST"}),
+        ({"method": "POST"}, {"method": "POST"}, {}),
+        ({"headers": {"X-Foo": "bar"}}, {"headers": {"X-Foo": "bar"}}, {}),
+        (
+            {"headers": {"X-Foo": re.compile("^b")}},
+            {"headers": {"X-Foo": "bar"}},
+            {"headers": {"X-Foo": "foo"}},
+        ),
+        ({"body": "foo"}, {"body": "foo"}, {"body": "bar"}),
+        (
+            {"json": {"a": 1, "b": 2}},
+            {"body": '{"b":2,"a":1}'},
+            {"body": '{"a":1}'},
+        ),
+        ({"xml": "<a>1</a>"}, {"body": "<a> 1 </a>"}, {"body": "<a>2</a>"}),
+    ),
+    ids=("url", "method", "headers", "regex", "body", "json", "xml"),
+)
+def test_mock_request(expected, matching, other, url_404):
+    mock = Mock(request=Request(url=url_404, **expected))
+
+    assert mock.match(Request(url=url_404, **matching))[0]
+    assert not mock.match(Request(url=url_404, **other))[0]
+    assert not mock.match(Request(url=f"{url_404}/other", **matching))[0]
+
+
+def test_mock_request_query(url_404):
+    mock = Mock(request=Request(url=url_404, query="a=1"))
+
+    assert mock.match(Request(url=f"{url_404}?a=1&b=2"))[0]
+    assert not mock.match(Request(url=f"{url_404}?a=2"))[0]
+
+
+def test_mock_request_with_other_arguments(url_404):
+    request = Request(headers={"X-Foo": "bar"})
+
+    with pook.use():
+        pook.post(url_404, request=request, reply=201)
+        pook.mock(request=Request(url=url_404), reply=202)
+
+        assert requests.post(url_404, headers={"X-Foo": "bar"}).status_code == 201
+        assert requests.get(url_404).status_code == 202
+
+    # The mock doesn't change the given request
+    assert request.method == "GET"
+    assert request.url is None
+
+
+def test_mock_invalid_request():
+    with pytest.raises(TypeError, match="must be instance of pook.Request"):
+        Mock(request={"url": "http://foo.com"})
+
+
+@pytest.mark.parametrize(
     "params, req_params, expected",
     [
         ({}, "", (True, [])),

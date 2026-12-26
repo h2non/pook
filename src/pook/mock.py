@@ -26,21 +26,28 @@ def _append_funcs(target, items):
     [target.append(item) for item in items if isfunction(item) or ismethod(item)]
 
 
-def _trigger_request(instance, request):
+def _trigger_request(instance):
     """
-    Triggers request mock definition methods dynamically based on input
-    keyword arguments passed to `pook.Mock` constructor.
+    Registers the matchers for the request definition passed to the
+    `pook.Mock` constructor. Fields that are not defined match any value.
+    """
+    request = instance._request
+    body = request.body
+    if body and request._body_matcher != "BodyMatcher":
+        body = body.decode("utf-8")
 
-    This is used to provide a more Pythonic interface vs chainable API
-    approach.
-    """
-    if not isinstance(request, Request):
-        raise TypeError("request must be instance of pook.Request")
+    expectations = (
+        ("MethodMatcher", request.method),
+        ("URLMatcher", request.url and request.rawurl),
+        ("QueryMatcher", request.query),
+        ("HeadersMatcher", dict(request.headers.items())),
+        (request._body_matcher, body),
+    )
 
     # Register request matchers
-    for key in request.keys:
-        if hasattr(instance, key):
-            getattr(instance, key)(getattr(request, key))
+    for name, expectation in expectations:
+        if expectation:
+            instance.add_matcher(matcher(name, expectation))
 
 
 class Mock:
@@ -140,6 +147,9 @@ class Mock:
     )
 
     def __init__(self, request=None, response=None, **kw):
+        if request and not isinstance(request, Request):
+            raise TypeError("request must be instance of pook.Request")
+
         # Stores the number of times the mock should live
         self._times = 1
         # Stores the number of times the mock has been matched
@@ -154,8 +164,8 @@ class Mock:
         self._engine: Engine | None = None
         # Store request-response mock matched calls
         self._calls = []
-        # Stores the input request instance
-        self._request = request or Request()
+        # Stores a copy of the input request, as the methods of the mock change it
+        self._request = request.copy() if request else Request()
         # Stores the response mock instance
         self._response = response or Response()
         # Stores the mock matcher engine used for outgoing traffic matching
@@ -173,7 +183,7 @@ class Mock:
 
         # Trigger matchers based on predefined request object, if needed
         if request:
-            _trigger_request(self, request)
+            _trigger_request(self)
 
     def url(self, url):
         """
