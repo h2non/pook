@@ -79,3 +79,13 @@ class QueryParameterExistsMatcher(ExistsMatcher):
         `urllib.parse.parse_qs` returns a value of `['']` for parameters that are present but without value.
         """
         return not value or value == [""]
+
+
+class QueryParameterAbsentMatcher(BaseMatcher):
+    @BaseMatcher.matcher
+    def match(self, request):
+        query = parse_qs(request.url.query, keep_blank_values=True)
+        assert (
+            self.expectation not in query
+        ), f"The request's {self.expectation} query parameter was unexpectedly present."
+        return True

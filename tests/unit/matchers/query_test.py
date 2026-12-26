@@ -5,6 +5,7 @@ import pytest
 
 import pook
 from pook.exceptions import PookNoMatches
+from pook.matchers import QueryParameterAbsentMatcher
 from pook.matchers.query import QueryMatcher
 from pook.request import Request
 
@@ -23,6 +24,96 @@ def test_param_exists_empty_allowed(url_404):
 
     res = urlopen(f"{url_404}?x")
     assert res.status == 200
+
+
+@pytest.mark.parametrize("query", ["", "?", "?other=1"])
+def test_param_absent_matches(query):
+    request = Request(url=f"http://example.test/{query}")
+
+    assert QueryParameterAbsentMatcher("cursor").match(request)
+
+
+def test_param_absent_uses_current_url_query():
+    request = Request(url="http://api.test/items?cursor=abc")
+    request.url = "http://api.test/items"
+
+    assert QueryParameterAbsentMatcher("cursor").match(request)
+
+
+@pytest.mark.parametrize("query", ["?cursor=next", "?cursor", "?cursor="])
+def test_param_absent_mismatch_names_parameter(query):
+    request = Request(url=f"http://example.test/{query}")
+
+    with pytest.raises(AssertionError, match="cursor.*unexpectedly present"):
+        QueryParameterAbsentMatcher("cursor").match(request)
+
+
+def test_param_absent_mismatch_reason_is_collected():
+    mock = pook.Mock().param_absent("cursor")
+
+    matches, errors = mock.matchers.match(
+        Request(url="http://example.test/?cursor=next")
+    )
+
+    assert not matches
+    assert errors == [
+        "QueryParameterAbsentMatcher: The request's cursor query parameter was "
+        "unexpectedly present."
+    ]
+
+
+@pytest.mark.parametrize(
+    ("query", "matches"),
+    [
+        ("", True),
+        ("?other=1", True),
+        ("?cursor=next", False),
+        ("?page=2", False),
+    ],
+)
+def test_param_absent_multiple_names(query, matches):
+    mock = pook.Mock(url="http://example.test/").param_absent("cursor", "page")
+    request = Request(url=f"http://example.test/{query}")
+
+    assert mock.matchers.match(request)[0] is matches
+
+
+@pytest.mark.parametrize("names", [["cursor", "page"], ("cursor", "page")])
+def test_param_absent_constructor_sequence(names):
+    mock = pook.Mock(url="http://example.test/", param_absent=names)
+
+    assert mock.matchers.match(Request(url="http://example.test/?other=1"))[0]
+    assert not mock.matchers.match(Request(url="http://example.test/?page=2"))[0]
+
+
+@pytest.mark.pook(allow_pending_mocks=True)
+def test_param_absent_constructor_string_is_one_name():
+    url = "http://example.test/items"
+    mock = pook.get(url, param_absent="cursor").persist()
+    mock.reply(200)
+
+    assert pook.engine().match(Request(url=url)) is mock
+    with pytest.raises(PookNoMatches):
+        pook.engine().match(Request(url=f"{url}?cursor=next"))
+
+
+def test_param_absent_requires_name():
+    with pytest.raises(ValueError, match="names.*must not be empty"):
+        pook.Mock().param_absent()
+
+
+@pytest.mark.pook(allow_pending_mocks=True)
+def test_param_absent_paging():
+    url = "http://api.test/items"
+    page_1 = pook.get(url).param_absent("cursor").persist()
+    page_1.reply(200)
+    page_2 = pook.get(url).param("cursor", "next").persist()
+    page_2.reply(200)
+
+    assert pook.engine().match(Request(url=url)) is page_1
+    assert pook.engine().match(Request(url=f"{url}?cursor=next")) is page_2
+    with pytest.raises(PookNoMatches):
+        pook.engine().match(Request(url=f"{url}?cursor=unexpected"))
 
 
 @pytest.mark.parametrize(
