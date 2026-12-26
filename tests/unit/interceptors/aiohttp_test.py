@@ -1,4 +1,6 @@
 import asyncio
+import gzip
+import zlib
 from unittest import mock
 
 import aiohttp
@@ -99,6 +101,60 @@ async def test_chunked_response_keeps_chunks(url_404):
         res = await session.get(url_404)
         chunks = [chunk async for chunk in res.content.iter_chunks()]
     assert chunks == [(b"Hello ", True), (b"from pook", True)]
+
+
+@pytest.mark.parametrize(
+    ("encoding", "compress"),
+    [("gzip", gzip.compress), ("GZIP", gzip.compress), ("deflate", zlib.compress)],
+)
+@pytest.mark.parametrize("repeat", [1, 100_000])
+@pytest.mark.asyncio
+async def test_compressed_body(url_404, encoding, compress, repeat):
+    """Compressed bodies are decompressed, unless the session turns that off."""
+    body = b"hello from pook" * repeat
+    pook.get(url_404).times(2).reply(200).header("Content-Encoding", encoding).body(
+        compress(body)
+    )
+
+    async with aiohttp.ClientSession() as session:
+        async with session.get(url_404) as response:
+            assert await response.read() == body
+
+    async with aiohttp.ClientSession(auto_decompress=False) as session:
+        async with session.get(url_404) as response:
+            assert await response.read() == compress(body)
+
+
+@pytest.mark.asyncio
+async def test_compressed_chunked_response(url_404):
+    compressed = gzip.compress(b"hello from pook")
+    pook.get(url_404).reply(200).headers(
+        {"Content-Encoding": "gzip", "Transfer-Encoding": "chunked"}
+    ).body([compressed[:12], compressed[12:]])
+
+    async with aiohttp.ClientSession() as session:
+        async with session.get(url_404) as response:
+            assert await response.text() == "hello from pook"
+
+
+@pytest.mark.asyncio
+async def test_invalid_compressed_body(url_404):
+    """The error is raised when the body is read, as for a real response."""
+    pook.get(url_404).reply(200).header("Content-Encoding", "gzip").body("not gzip")
+
+    async with aiohttp.ClientSession() as session:
+        async with session.get(url_404) as response:
+            with pytest.raises(aiohttp.ClientPayloadError, match="gzip"):
+                await response.read()
+
+
+@pytest.mark.asyncio
+async def test_unknown_content_encoding(url_404):
+    pook.get(url_404).reply(200).header("Content-Encoding", "identity").body("hello")
+
+    async with aiohttp.ClientSession() as session:
+        async with session.get(url_404) as response:
+            assert await response.read() == b"hello"
 
 
 @pytest.mark.asyncio

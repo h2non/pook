@@ -7,7 +7,10 @@ from unittest import mock
 from urllib.parse import urlunparse
 
 import aiohttp
+from aiohttp import compression_utils
 from aiohttp.helpers import TimerNoop
+from aiohttp.http_exceptions import ContentEncodingError
+from aiohttp.http_parser import DeflateBuffer
 from aiohttp.streams import EmptyStreamReader, StreamReader
 
 from pook.request import Request
@@ -18,6 +21,11 @@ import yarl
 
 RESPONSE_CLASS = "ClientResponse"
 RESPONSE_PATH = "aiohttp.client_reqrep"
+
+# The encodings that aiohttp decompresses, other values are ignored
+COMPRESSIONS = {"gzip", "deflate", "br"}
+if hasattr(compression_utils, "ZSTDDecompressor"):
+    COMPRESSIONS.add("zstd")
 
 
 class AIOHTTPInterceptor(BaseInterceptor):
@@ -66,8 +74,13 @@ class AIOHTTPInterceptor(BaseInterceptor):
 
         if res._body:
             transfer_encoding = _res.headers.get("Transfer-Encoding", "")
+            compression = _res.headers.get("Content-Encoding", "").lower()
+            if compression not in COMPRESSIONS or not request.session.auto_decompress:
+                compression = None
             _res.content = SimpleContent(
-                res._body, chunked=transfer_encoding.lower() == "chunked"
+                res._body,
+                chunked=transfer_encoding.lower() == "chunked",
+                compression=compression,
             )
         else:
             # Define `_content` attribute with an empty string to
@@ -161,18 +174,32 @@ class SimpleContent(StreamReader):
     reading from it behaves as it does for a real response.
     """
 
-    def __init__(self, content, *, chunked=False):
+    def __init__(self, content, *, chunked=False, compression=None):
         # The stream only uses the protocol to pause and resume the connection
         protocol = mock.Mock(_reading_paused=False)
         super().__init__(protocol, limit=2**16, loop=asyncio.get_running_loop())
-        for chunk in content if isinstance(content, list) else [content]:
+        chunks = content if isinstance(content, list) else [content]
+        if not compression:
+            self._feed(self, chunks, chunked)
+            return
+        try:
+            self._feed(DeflateBuffer(self, compression), chunks, chunked)
+        except ContentEncodingError as error:
+            # Raised when the body is read, as for a real response
+            self.set_exception(aiohttp.ClientPayloadError(str(error)))
+
+    @staticmethod
+    def _feed(stream, chunks, chunked):
+        for chunk in chunks:
             # Mark where each chunk ends, for iter_chunks() and readchunk()
             if chunked:
-                self.begin_http_chunk_receiving()
-            self.feed_data(chunk)
+                stream.begin_http_chunk_receiving()
+            # Newer versions of aiohttp decompress a large body in several steps
+            while stream.feed_data(chunk, len(chunk)):
+                chunk = b""
             if chunked:
-                self.end_http_chunk_receiving()
-        self.feed_eof()
+                stream.end_http_chunk_receiving()
+        stream.feed_eof()
 
 
 def HTTPResponse(session: aiohttp.ClientSession, *args, **kw):
