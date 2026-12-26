@@ -21,9 +21,6 @@ class JSONSchemaMatcher(BaseMatcher):
     def match(self, req):
         req_json = req.json
 
-        if not req_json:
-            return False
-
         try:
             validate(req_json, self.expectation)
         except Exception:

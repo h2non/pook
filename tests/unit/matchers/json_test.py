@@ -56,3 +56,19 @@ def test_json_exact_matching_is_still_the_default(kwargs):
     assert mock.match(Request(json={"id": 1})) == (True, [])
     assert not mock.match(Request(json={"id": 1, "extra": 2}))[0]
     assert not mock.match(Request(body=json.dumps({"id": True})))[0]
+
+
+@pytest.mark.parametrize("subset", [False, True])
+@pytest.mark.parametrize("empty, other", [({}, []), ([], {}), (None, {}), (0, 1)])
+def test_json_matches_empty_values(empty, other, subset):
+    mock = Mock().json(empty, subset=subset)
+    assert mock.match(Request(json=empty)) == (True, [])
+    assert not mock.match(Request(json=other))[0]
+    assert not mock.match(Request())[0]
+
+
+@pytest.mark.parametrize("empty, type", [({}, "object"), ([], "array"), (0, "number")])
+def test_jsonschema_validates_empty_values(empty, type):
+    assert Mock().jsonschema({"type": type}).match(Request(json=empty)) == (True, [])
+    assert not Mock().jsonschema({"type": "string"}).match(Request(json=empty))[0]
+    assert not Mock().jsonschema({"type": type}).match(Request())[0]
