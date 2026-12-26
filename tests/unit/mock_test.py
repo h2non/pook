@@ -9,7 +9,7 @@ import pytest
 import requests
 
 import pook
-from pook.exceptions import PookNoMatches
+from pook.exceptions import PookInvalidArgument, PookNoMatches
 from pook.mock import Mock
 from pook.request import Request
 from tests.unit.fixtures import BINARY_FILE, BINARY_FILE_PATH
@@ -371,3 +371,30 @@ def test_unregistered_mock_as_decorator_raises(mock):
         @mock
         def fetch():
             pass
+
+
+@pytest.mark.parametrize("method", ["reply", "response"])
+@pytest.mark.parametrize("new_response", [False, True])
+def test_reply_keyword_arguments(mock, method, new_response):
+    reply = getattr(mock, method)
+    res = reply(201, new_response=new_response, headers={"X-Foo": "bar"}, json={"a": 1})
+
+    assert mock._response is res
+    assert res._status == 201
+    assert res._headers["X-Foo"] == "bar"
+    assert res._headers["Content-Type"] == "application/json"
+    assert json.loads(res._body) == {"a": 1}
+
+
+def test_reply_keeps_previous_response_definition(mock):
+    mock.reply(200, headers={"X-Foo": "bar"})
+    res = mock.reply(404, body="not found")
+
+    assert res._status == 404
+    assert res._headers["X-Foo"] == "bar"
+    assert res._body == b"not found"
+
+
+def test_reply_unsupported_keyword_argument(mock):
+    with pytest.raises(PookInvalidArgument, match="Unsupported argument: foo"):
+        mock.reply(200, foo="bar")

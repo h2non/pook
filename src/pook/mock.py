@@ -640,7 +640,11 @@ class Mock:
             pook.Response: mock response definition instance.
         """
         # Use or create a Response mock instance
-        res = Response(**kw) if new_response else self._response
+        if new_response:
+            res = Response(**kw)
+        else:
+            res = self._response
+            trigger_methods(res, kw, Response._KEY_ORDER)
         # Define HTTP mandatory response status
         res.status(status or res._status)
         # Expose current mock instance in response for self-reference
