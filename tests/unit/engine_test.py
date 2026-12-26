@@ -21,6 +21,14 @@ def test_engine_enable_network(engine):
     assert len(engine.network_filters) == 2
 
 
+def test_engine_reset_preserves_network_filters(engine):
+    engine.enable_network("foo.com")
+    engine.reset()
+
+    assert engine.should_use_network(Request(url="http://foo.com"))
+    assert not engine.should_use_network(Request(url="http://bar.com"))
+
+
 def test_engine_add_remove_interceptor(engine):
     class Interceptor:
         def __init__(self, engine):

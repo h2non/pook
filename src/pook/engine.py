@@ -263,9 +263,14 @@ class Engine:
     def reset(self):
         """
         Resets and flushes engine state and mocks to defaults.
+
+        The real networking mode and its filters are preserved.
         """
+        # Without its filters, the real networking mode would allow any host
+        network_filters = self.network_filters
         # Reset engine
         Engine.__init__(self, network=self.networking)
+        self.network_filters = network_filters
 
     def unmatched_requests(self):
         """
